@@ -479,7 +479,7 @@ function MenuBarDisplayCard() {
     { value: "pet", label: copy("settings.menubar.iconStyle.pet") },
     { value: "static", label: copy("settings.menubar.iconStyle.static") },
   ];
-  const iconStyle = iconOptions.some(({ value }) => value === settings?.menuBarIconStyle)
+  const iconStyle = iconOptions.some(function matchesStyle({ value }) { return value === settings?.menuBarIconStyle; })
     ? settings.menuBarIconStyle
     : iconOptions[0].value;
   const toastOnReset = settings?.toastOnReset !== false;

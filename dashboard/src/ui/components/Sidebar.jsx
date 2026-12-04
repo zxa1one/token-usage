@@ -594,7 +594,7 @@ function PersonalTopNavigation({ pathname }) {
   const items = getNavGroups()[0].items.filter(
     (item) => item.to !== "/widgets" || !(isNativeWindowsApp() || isNativeLinuxApp()),
   );
-  const activeIndex = items.findIndex((item) => isActive(pathname, item.to));
+  const activeIndex = items.findIndex(function matchesPath(item) { return isActive(pathname, item.to); });
   return (
     <div className="tt-personal-navigation-bar">
       <nav
