@@ -243,8 +243,10 @@ jobs:
       # Build first because local-runtime tests verify dashboard/dist. Keep
       # the Windows suite equivalent to Linux/macOS rather than selecting
       # only already-known native paths. POSIX-only fixtures report skips.
+      # Node 24's V8 can abort during PGlite's Wasm cleanup.
+      # https://github.com/nodejs/node/issues/66366
       - name: Test suite on Windows
-        run: node --test --test-timeout=120000 --test-concurrency=4 test/*.test.js
+        run: node --no-wasm-code-gc --test --test-timeout=120000 --test-concurrency=4 test/*.test.js
 
       - name: Bundle and verify Windows review package
         shell: pwsh
