@@ -256,9 +256,8 @@ final class ServerManager: ObservableObject {
     private func launchServer(nodePath: String, entryPath: String, readyFile: URL? = nil) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: nodePath)
-        var arguments = [entryPath, "serve", "--port", "\(Constants.serverPort)", "--no-sync", "--no-open"]
-        if readyFile != nil { arguments.append("--no-replace") }
-        process.arguments = arguments
+        process.arguments = [entryPath, "serve", "--port", "\(Constants.serverPort)", "--no-sync", "--no-open"]
+        if readyFile != nil { process.arguments?.append("--no-replace") }
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

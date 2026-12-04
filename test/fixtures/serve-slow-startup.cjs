@@ -17,5 +17,5 @@ init.repairRuntimeIntegrations = async () => {
 };
 init.cmdInit = async () => { process.send({ phase: "init" }); };
 sync.cmdSync = async () => { process.send({ phase: "sync" }); };
-require("../../src/commands/serve").cmdServe(["--port", process.argv[2], "--no-open"])
+require("../../src/commands/serve").cmdServe(["--no-open"])
   .catch((error) => { console.error(error); process.exit(1); });

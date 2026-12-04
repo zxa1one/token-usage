@@ -19,7 +19,6 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
 
     static let shared = DashboardWindowController()
     private static let toolbarBrand = NSToolbarItem.Identifier("TokenUsageBrand")
-    private static let toolbarMore = NSToolbarItem.Identifier("TokenUsageMore")
 
     private var window: NSWindow?
     /// True when `theme === "system"`: leave the window `appearance` nil to follow the system; otherwise pin light/dark.
@@ -199,7 +198,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
             }
         }
         window.toolbar = toolbar
-        window.toolbarStyle = .unifiedCompact
+        window.toolbarStyle = PersonalEdition.isEnabled ? .unified : .unifiedCompact
         window.contentView = container
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -681,7 +680,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.toolbarBrand, .flexibleSpace, Self.toolbarMore]
+        [.flexibleSpace, Self.toolbarBrand, .flexibleSpace]
     }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -690,23 +689,13 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
         case Self.toolbarBrand:
             item.label = PersonalEdition.name
             let title = NSTextField(labelWithString: PersonalEdition.name)
-            title.font = .systemFont(ofSize: 13, weight: .semibold)
-            let icon = NSImageView(image: PersonalEdition.icon(size: 20) ?? NSImage())
+            title.font = .systemFont(ofSize: 17, weight: .semibold)
+            let icon = NSImageView(image: PersonalEdition.icon(size: 28) ?? NSImage())
             let brand = NSStackView(views: [icon, title])
             brand.orientation = .horizontal
             brand.alignment = .centerY
-            brand.spacing = 7
+            brand.spacing = 8
             item.view = brand
-        case Self.toolbarMore:
-            item.label = Strings.personalMore
-            let button = NSPopUpButton(frame: .zero, pullsDown: true)
-            let menu = makeToolsMenu()
-            menu.insertItem(NSMenuItem(title: Strings.personalMore, action: nil, keyEquivalent: ""), at: 0)
-            button.menu = menu
-            button.selectItem(at: 0)
-            button.setAccessibilityLabel(Strings.personalMore)
-            button.sizeToFit()
-            item.view = button
         default:
             return nil
         }

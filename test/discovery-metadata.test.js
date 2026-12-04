@@ -21,12 +21,6 @@ const TOOL_COUNT = SUPPORTED_PROVIDERS.length;
 
 const README_EXPECTATIONS = [
   [
-    "README.md",
-    () => new RegExp(`${TOOL_COUNT} AI coding tools`),
-    () => new RegExp(`\\|\\s+\\*\\*AI tools supported\\*\\*\\s+\\|\\s+\\*\\*${TOOL_COUNT}\\*\\*`),
-    /Rate-limit tracking.*✅ 18 providers/,
-  ],
-  [
     "README.zh-CN.md",
     () => new RegExp(`${TOOL_COUNT} 款 AI 编码工具`),
     () => new RegExp(`\\|\\s+\\*\\*支持的 AI 工具数\\*\\*\\s+\\|\\s+\\*\\*${TOOL_COUNT}\\*\\*`),
@@ -56,6 +50,10 @@ test("public discovery surfaces describe every supported tool", () => {
   // Devin CLI is the 38th integration — a token-statistics source, not a
   // quota-only badge — so every public inventory must carry it explicitly.
   assert.ok(SUPPORTED_PROVIDERS.includes("Devin CLI"), "init advertises Devin CLI");
+
+  const personalReadme = read("README.md");
+  assert.match(personalReadme, new RegExp(`${TOOL_COUNT} 款 AI 编码工具`));
+  assert.match(personalReadme, /\]\(README\.zh-CN\.md\)/);
 
   for (const [file, countPattern, comparisonPattern, limitCountPattern] of README_EXPECTATIONS) {
     const source = read(file);
@@ -110,10 +108,10 @@ test("public discovery surfaces describe every supported tool", () => {
   assert.match(llms, /four desktop widgets/i);
   assert.match(llms, /achievements/i);
 
-  const englishReadme = read("README.md");
-  assert.match(englishReadme, /TOKENTRACKER_LMSTUDIO_HOME/);
-  assert.match(englishReadme, /TOKENTRACKER_UNSLOTH_DB/);
-  assert.match(englishReadme, /TOKENTRACKER_DEVIN_DB/);
+  const configurationReadme = read("README.tr.md");
+  assert.match(configurationReadme, /TOKENTRACKER_LMSTUDIO_HOME/);
+  assert.match(configurationReadme, /TOKENTRACKER_UNSLOTH_DB/);
+  assert.match(configurationReadme, /TOKENTRACKER_DEVIN_DB/);
 });
 
 test("marketing logo wall includes the same supported product integrations", () => {

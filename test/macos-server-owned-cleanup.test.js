@@ -54,7 +54,16 @@ test("macOS embedded startup leaves an unrelated listener alive", { skip: proces
   const harness = path.join(root, "Probe.swift");
   fs.writeFileSync(harness, `
     import Foundation
-    enum Constants { static let serverPort = Int(ProcessInfo.processInfo.environment["FIXTURE_PORT"]!)! }
+    enum Constants {
+      static let preferredServerPort = Int(ProcessInfo.processInfo.environment["FIXTURE_PORT"]!)!
+      static var serverPort = preferredServerPort
+      static func setManagedServerPort(_ port: Int) { serverPort = port }
+    }
+    enum PersonalEdition { static let isEnabled = false }
+    @MainActor final class DashboardWindowController {
+      static let shared = DashboardWindowController()
+      func updateServerOrigin() {}
+    }
     enum NativeQAProfile { static let isQABuild = false }
     enum ServerHealthCheckPolicy {
       enum Ownership { case ownedProcess, externalProcess }

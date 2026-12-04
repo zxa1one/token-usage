@@ -55,8 +55,14 @@ test("macOS defers every initial dashboard navigation until the bundled server s
   assert.match(controller, /func allowDashboardNavigation\(\)/);
   assert.match(
     controller,
-    /private func loadDashboard\(_ url: URL\)[\s\S]*guard dashboardNavigationAllowed else \{[\s\S]*pendingDashboardURL = url[\s\S]*return[\s\S]*var request = URLRequest\(url: url\)[\s\S]*webView\?\.load\(request\)/,
+    /private func loadDashboard\(_ url: URL\)[\s\S]*guard dashboardNavigationAllowed else \{[\s\S]*pendingDashboardURL = url[\s\S]*return[\s\S]*var request = URLRequest\(url: target\)[\s\S]*webView\?\.load\(request\)/,
     "all local dashboard loads should pass through one readiness gate",
+  );
+
+  assert.match(
+    controller,
+    /if PersonalEdition\.isEnabled && isLocalDashboardURL\(url\),[\s\S]*?components\.port = Constants\.serverPort[\s\S]*?target = components\.url \?\? url/,
+    "personal dashboard navigation should use the active port reported by the embedded server",
   );
 
   const directLoads = controller.match(/webView\?*\.load\(/g) || [];

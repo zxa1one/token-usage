@@ -245,43 +245,20 @@ function StarPill({ repo = "xiufengsun/TokenTracker", glassChrome = false }) {
   );
 }
 
-/**
- * Compact theme control with a larger, transparent pointer target.
- * The popover opens upward from the sidebar footer.
- */
-function ThemePill({ theme, resolvedTheme, onSetTheme, glassChrome = false }) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef(null);
+function ThemePill({ theme, resolvedTheme, onSetTheme, glassChrome = false, side = "top" }) {
   const ActiveIcon = resolvedTheme === "dark" ? Moon : Sun;
+  const label = copy("settings.appearance.theme.label");
   const themeOptions = [
     { value: "light", label: copy("settings.appearance.theme.light"), Icon: Sun },
     { value: "dark", label: copy("settings.appearance.theme.dark"), Icon: Moon },
     { value: "system", label: copy("settings.appearance.theme.system"), Icon: Monitor },
   ];
 
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
-    };
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={wrapRef} className="relative">
-      <button
-        type="button"
-        aria-label={copy("settings.appearance.theme.label")}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        title={copy("settings.appearance.theme.label")}
-        onClick={() => setOpen((o) => !o)}
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        aria-label={label}
+        title={label}
         className="tt-sidebar-theme inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500"
       >
         <span className={cn(
@@ -290,37 +267,29 @@ function ThemePill({ theme, resolvedTheme, onSetTheme, glassChrome = false }) {
             ? "border border-gray-500/20 dark:border-gray-500/30 bg-gray-500/[0.04] dark:bg-gray-500/[0.06] backdrop-blur-[2px] text-oai-gray-700 dark:text-oai-gray-300 hover:bg-gray-500/10 dark:hover:bg-gray-500/12 hover:border-gray-500/30 dark:hover:border-gray-500/40 hover:text-oai-black dark:hover:text-white"
             : "border border-oai-gray-200 dark:border-oai-gray-700 text-oai-gray-600 dark:text-oai-gray-400 hover:bg-oai-gray-200/60 dark:hover:bg-oai-gray-800 hover:text-oai-black dark:hover:text-white hover:border-oai-gray-300 dark:hover:border-oai-gray-600",
         )}>
-        <ActiveIcon className="h-3.5 w-3.5" aria-hidden />
+          <ActiveIcon className="h-3.5 w-3.5" aria-hidden />
         </span>
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute bottom-full left-0 mb-2 z-50 min-w-[140px] py-1 rounded-lg border border-oai-gray-200 dark:border-oai-gray-800 bg-white dark:bg-oai-gray-900 shadow-lg"
-        >
-          {themeOptions.map(({ value, label, Icon }) => {
-            const active = theme === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="menuitem"
-                onClick={() => { onSetTheme(value); setOpen(false); }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 px-3 py-1.5 text-[13px] transition-colors",
-                  active
-                    ? "text-oai-black dark:text-white bg-oai-gray-100 dark:bg-oai-gray-800"
-                    : "text-oai-gray-600 dark:text-oai-gray-400 hover:bg-oai-gray-50 dark:hover:bg-oai-gray-800/60 hover:text-oai-black dark:hover:text-white",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Positioner side={side} align={side === "bottom" ? "end" : "start"} sideOffset={6} className="z-[70]">
+          <DropdownMenu.Popup className="min-w-[140px] rounded-lg border border-oai-gray-200 bg-white p-1 shadow-lg dark:border-oai-gray-800 dark:bg-oai-gray-900">
+            <DropdownMenu.RadioGroup value={theme} onValueChange={onSetTheme}>
+              {themeOptions.map(({ value, label, Icon }) => (
+                <DropdownMenu.RadioItem
+                  key={value}
+                  value={value}
+                  closeOnClick
+                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-1.5 text-[13px] text-oai-gray-600 outline-none data-[checked]:font-semibold data-[highlighted]:bg-oai-gray-100 dark:text-oai-gray-300 dark:data-[highlighted]:bg-oai-gray-800"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span>{label}</span>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Popup>
+        </DropdownMenu.Positioner>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
@@ -559,18 +528,17 @@ function MobileDrawer({ open, onClose, onDesktopBreakpointClose }) {
   );
 }
 
-function MoreMenu() {
-  const { pathname } = useLocation();
+function MoreMenu({ tools, pathname, active }) {
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-oai-gray-600 transition-colors hover:bg-oai-gray-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500 dark:text-oai-gray-300 dark:hover:bg-oai-gray-800">
-        {copy("nav.more")}
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+      <DropdownMenu.Trigger className="tt-personal-nav-item" aria-current={active ? "page" : undefined}>
+        <span>{copy("nav.more")}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 max-[550px]:order-first" aria-hidden />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Positioner align="end" sideOffset={6} className="z-[70]">
           <DropdownMenu.Popup className="min-w-44 rounded-xl border border-oai-gray-200 bg-white p-1 text-oai-black shadow-lg transition-[opacity,transform] duration-150 data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 motion-reduce:transition-none dark:border-oai-gray-700 dark:bg-oai-gray-900 dark:text-oai-white">
-            {getDashboardTools().map(({ id, to, icon: Icon, label }) => (
+            {tools.map(({ id, to, icon: Icon, label }) => (
               <DropdownMenu.LinkItem
                 key={id}
                 render={<Link to={to} aria-current={isActive(pathname, to) ? "page" : undefined} />}
@@ -594,24 +562,30 @@ function PersonalTopNavigation({ pathname }) {
   const items = getNavGroups()[0].items.filter(
     (item) => item.to !== "/widgets" || !(isNativeWindowsApp() || isNativeLinuxApp()),
   );
-  const activeIndex = items.findIndex(function matchesPath(item) { return isActive(pathname, item.to); });
+  function matchesPath({ to }) {
+    return isActive(pathname, to);
+  }
+  const tools = getDashboardTools();
+  const toolActive = tools.some(matchesPath);
+  const activeIndex = toolActive ? items.length : items.findIndex(matchesPath);
   return (
     <div className="tt-personal-navigation-bar">
       <nav
         aria-label={copy("nav.nav_label")}
         className="tt-personal-navigation"
-        style={{ "--tt-tab-count": items.length, "--tt-tab-active": Math.max(0, activeIndex) }}
+        style={{ "--tt-tab-count": items.length + 1, "--tt-tab-active": Math.max(0, activeIndex) }}
       >
         <span className="tt-personal-nav-highlight" data-inactive={activeIndex < 0 || undefined} aria-hidden="true" />
         {items.map(({ id, to, icon: Icon, label }, index) => (
-          <Link key={id} to={to} title={label} aria-current={index === activeIndex ? "page" : undefined}>
+          <Link key={id} to={to} title={label} className="tt-personal-nav-item" aria-current={index === activeIndex ? "page" : undefined}>
             <Icon className="h-4 w-4 shrink-0" aria-hidden />
             <span>{label}</span>
           </Link>
         ))}
+        <MoreMenu tools={tools} pathname={pathname} active={toolActive} />
       </nav>
       <div className="tt-personal-theme">
-        <ThemePill theme={theme} resolvedTheme={resolvedTheme} onSetTheme={setTheme} />
+        <ThemePill theme={theme} resolvedTheme={resolvedTheme} onSetTheme={setTheme} side="bottom" />
       </div>
     </div>
   );
@@ -619,6 +593,7 @@ function PersonalTopNavigation({ pathname }) {
 
 function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
   const brand = PERSONAL_DASHBOARD ? "Token usage" : "Token Tracker";
+  const iconSize = PERSONAL_DASHBOARD ? 32 : 24;
   return (
     <header className={cn("grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800", PERSONAL_DASHBOARD ? "tt-personal-topbar" : "lg:hidden")}>
       <div className={PERSONAL_DASHBOARD ? "invisible" : "lg:hidden"}>
@@ -637,10 +612,9 @@ function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
         className="col-start-2 row-start-1 flex items-center gap-2 whitespace-nowrap no-underline hover:opacity-80 transition-opacity"
         aria-label={brand}
       >
-        <img src={PERSONAL_DASHBOARD ? "/token-usage-icon.png" : "/app-icon.png"} alt="" width={24} height={24} className="rounded-md" />
-        <span className="text-sm font-semibold text-oai-black dark:text-oai-white">{brand}</span>
+        <img src={PERSONAL_DASHBOARD ? "/token-usage-icon.png" : "/app-icon.png"} alt="" width={iconSize} height={iconSize} className="rounded-md" />
+        <span className={cn("font-semibold text-oai-black dark:text-oai-white", PERSONAL_DASHBOARD ? "text-lg" : "text-sm")}>{brand}</span>
       </Link>
-      {PERSONAL_DASHBOARD && <div className="col-start-3 row-start-1 flex justify-end"><MoreMenu /></div>}
     </header>
   );
 }

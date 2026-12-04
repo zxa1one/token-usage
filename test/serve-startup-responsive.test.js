@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const net = require("node:net");
 const http = require("node:http");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
@@ -32,13 +31,15 @@ for (const firstRun of [true, false]) {
       hour_start: hour, source: "codex", model: "gpt-5.4", input_tokens: 200,
       output_tokens: 100, total_tokens: 300, conversation_count: 1,
     }) + "\n");
-    const probe = net.createServer();
-    probe.listen(0, "127.0.0.1");
-    await once(probe, "listening");
-    const port = probe.address().port;
-    await new Promise((resolve) => probe.close(resolve));
-    const child = spawn(process.execPath, [path.join(__dirname, "fixtures", "serve-slow-startup.cjs"), String(port)], {
-      env: { ...process.env, HOME: home, USERPROFILE: home, TOKENTRACKER_APP_SHELL: "", TOKENTRACKER_NO_TELEMETRY: "1" },
+    const child = spawn(process.execPath, [path.join(__dirname, "fixtures", "serve-slow-startup.cjs")], {
+      env: {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        PORT: "",
+        TOKENTRACKER_APP_SHELL: "",
+        TOKENTRACKER_NO_TELEMETRY: "1",
+      },
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
     t.after(async () => {
@@ -54,15 +55,17 @@ for (const firstRun of [true, false]) {
     child.stdout.on("data", (chunk) => { output += chunk; });
     child.stderr.on("data", (chunk) => { output += chunk; });
     child.on("message", ({ phase }) => phases.push(phase));
-    async function waitFor(phase) {
+    async function waitFor(label, condition) {
       const deadline = Date.now() + 10000;
-      while (!phases.includes(phase)) {
+      while (!condition()) {
         assert.equal(child.exitCode, null, output);
-        assert.ok(Date.now() < deadline, `Timed out waiting for ${phase}: ${output}`);
+        assert.ok(Date.now() < deadline, `Timed out waiting for ${label}: ${output}`);
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
     }
-    await waitFor("install");
+    const announcedPort = () => output.match(/tokentracker dashboard running at:\s+http:\/\/127\.0\.0\.1:(\d+)/)?.[1];
+    await waitFor("listener and install phase", () => announcedPort() && phases.includes("install"));
+    const port = Number(announcedPort());
     const health = await get(port, "/api/local-auth");
     assert.equal(health.status, 200);
     assert.equal(JSON.parse(health.body).serverVersion, require("../package.json").version);
@@ -74,7 +77,7 @@ for (const firstRun of [true, false]) {
     assert.equal(JSON.parse(summary.body).totals.total_tokens, 300);
     assert.deepEqual(phases, ["install"], "HTTP must work before maintenance is released");
     child.send("continue");
-    await waitFor("complete");
+    await waitFor("complete", () => phases.includes("complete"));
     assert.deepEqual(phases, ["install", "repair", firstRun ? "init" : "sync", "complete"]);
   });
 }

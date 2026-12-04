@@ -1444,14 +1444,14 @@ html.native-windows-app .tt-native-glass-shell aside[data-native-sidebar] {
   --tw-ring-color: var(--tt-cloud-focus);
 }
 
-/* Token usage personal edition: stable five-across navigation below the native title bar. */
+/* Token usage personal edition: navigation below the native title bar. */
 .tt-personal-navigation-bar {
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   flex: none;
-  padding: 9px 48px;
+  padding: 9px 56px;
   border-bottom: 1px solid rgb(15 23 42 / 8%);
 }
 .tt-personal-navigation {
@@ -1464,7 +1464,7 @@ html.native-windows-app .tt-native-glass-shell aside[data-native-sidebar] {
   border-radius: 12px;
   background: rgb(15 23 42 / 5%);
 }
-.tt-personal-navigation a {
+.tt-personal-nav-item {
   position: relative;
   display: flex;
   justify-content: center;
@@ -1483,11 +1483,12 @@ html.native-windows-app .tt-native-glass-shell aside[data-native-sidebar] {
   opacity: .72;
   transition: opacity 150ms ease;
 }
-.tt-personal-navigation a span { overflow-wrap: anywhere; }
-.tt-personal-navigation a:hover,
-.tt-personal-navigation a[aria-current="page"] { opacity: 1; }
-.tt-personal-navigation a[aria-current="page"] { font-weight: 650; }
-.tt-personal-navigation a:focus-visible { box-shadow: inset 0 0 0 2px #5289e9; opacity: 1; }
+button.tt-personal-nav-item { cursor: pointer; }
+.tt-personal-nav-item span { overflow-wrap: anywhere; }
+.tt-personal-nav-item:hover,
+.tt-personal-nav-item[aria-current="page"] { opacity: 1; }
+.tt-personal-nav-item[aria-current="page"] { font-weight: 650; }
+.tt-personal-nav-item:focus-visible { box-shadow: inset 0 0 0 2px #5289e9; opacity: 1; }
 .tt-personal-nav-highlight {
   position: absolute;
   z-index: -1;
@@ -1507,10 +1508,9 @@ html.native-windows-app .tt-native-glass-shell aside[data-native-sidebar] {
 .dark .tt-personal-navigation { background: rgb(255 255 255 / 8%); }
 .dark .tt-personal-nav-highlight { background: rgb(255 255 255 / 15%); }
 @media (max-width: 550px) {
-  .tt-personal-navigation-bar { padding-inline: 6px; }
-  .tt-personal-theme { display: none; }
-  .tt-personal-navigation a { flex-direction: column; gap: 3px; font-size: 11px; }
+  .tt-personal-navigation-bar { padding-inline: 6px 56px; }
+  .tt-personal-nav-item { flex-direction: column; gap: 3px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tt-personal-navigation a, .tt-personal-nav-highlight { transition: none; }
+  .tt-personal-nav-item, .tt-personal-nav-highlight { transition: none; }
 }
