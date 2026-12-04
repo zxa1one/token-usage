@@ -34,6 +34,7 @@ import { buildDailyBreakdownRange, selectDailyBreakdownRows } from "../lib/daily
 import { buildFleetData, buildTopModels, resolveDisplayTokens } from "../lib/model-breakdown";
 import { safeWriteClipboard } from "../lib/safe-browser";
 import { isProductionHost, PERSONAL_DASHBOARD } from "../lib/host-mode";
+import { isNativeWindowsApp } from "../lib/native-bridge.js";
 import { isScreenshotModeEnabled } from "../lib/screenshot-mode";
 import {
   formatTimeZoneLabel,
@@ -916,6 +917,19 @@ export function DashboardPage({
   }, [signedIn, mockEnabled, heatmap?.active_days, heatmap?.weeks, heatmapDaily]);
 
   const [prevPeriod, setPrevPeriod] = useState(DEFAULT_PERIOD);
+  useEffect(() => {
+    if (!PERSONAL_DASHBOARD || !isNativeWindowsApp()) return;
+    const resetRange = () => {
+      setSelectedPeriod(DEFAULT_PERIOD);
+      setPrevPeriod(DEFAULT_PERIOD);
+      setCustomFrom(null);
+      setCustomTo(null);
+      setCustomRangeOpen(false);
+    };
+    window.addEventListener("native:dashboardReopened", resetRange);
+    return () => window.removeEventListener("native:dashboardReopened", resetRange);
+  }, []);
+
   const handlePeriodChange = useCallback((p) => {
     if (accountView && !publicMode) recordCloudPromptIntent(auth?.userId, "history");
     if (p === "custom") {

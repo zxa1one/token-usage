@@ -560,7 +560,7 @@ function PersonalTopNavigation({ pathname }) {
   useLocale();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const items = getNavGroups()[0].items.filter(
-    (item) => item.to !== "/widgets" || !(isNativeWindowsApp() || isNativeLinuxApp()),
+    (item) => item.to !== "/widgets" || !isNativeLinuxApp(),
   );
   function matchesPath({ to }) {
     return isActive(pathname, to);

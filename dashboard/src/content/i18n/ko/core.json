@@ -102,6 +102,7 @@
   "usage.overview.model_details_aria": "{{provider}} 모델 세부 정보",
   "widgets.page.title": "위젯",
   "widgets.cta.open_gallery": "위젯 갤러리 열기",
+  "widgets.cta.open_quota": "데스크톱 한도 위젯 열기",
   "widgets.cta.download": "Mac 앱 다운로드",
   "widgets.cta.macos_only": "macOS 전용",
   "widgets.menubar.section.title": "메뉴 막대",

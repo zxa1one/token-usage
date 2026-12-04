@@ -3,8 +3,8 @@ import { ArrowUpRight, Download, Monitor } from "lucide-react";
 import { copy } from "../lib/copy";
 import { cn } from "../lib/cn";
 import { PERSONAL_DASHBOARD } from "../lib/host-mode";
-import { Select } from "../ui/components";
-import { isNativeEmbed, nativeAction } from "../lib/native-bridge.js";
+import { Button, Select } from "../ui/components";
+import { isNativeEmbed, isNativeWindowsApp, nativeAction } from "../lib/native-bridge.js";
 import { useNativeSettings } from "../hooks/use-native-settings.js";
 import {
   FALLBACK_MENU_BAR_ITEMS,
@@ -646,6 +646,21 @@ function SectionTitle({ titleKey }) {
 }
 
 export function WidgetsPage() {
+  if (PERSONAL_DASHBOARD && isNativeWindowsApp()) {
+    return (
+      <main className="flex flex-1 flex-col pt-8 pb-12 text-oai-black dark:text-oai-white sm:pt-10">
+        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
+          <h1 className="mb-8 text-3xl font-semibold tracking-tight sm:text-4xl">
+            {copy("widgets.page.title")}
+          </h1>
+          <Button type="button" onClick={() => nativeAction("openQuotaWidget")}>
+            {copy("widgets.cta.open_quota")}
+          </Button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div className="flex flex-col flex-1 text-oai-black dark:text-oai-white font-oai antialiased">
       <main className="flex-1 pt-8 sm:pt-10 pb-12 sm:pb-16">

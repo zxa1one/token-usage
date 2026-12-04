@@ -1036,12 +1036,29 @@ internal sealed class DashboardWindow : Window
     /// <summary>Show the dashboard, bringing an already-open window to the front.</summary>
     public void ShowDashboard()
     {
+        var reopening = !IsVisible && _coreReady;
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         // Nudge to the foreground without leaving the window pinned topmost.
         Topmost = true;
         Topmost = false;
+        if (reopening && Constants.IsPersonalEdition && !_oauthInFlight)
+            _ = ResetUsageRangeOnReopenAsync();
+    }
+
+    private async Task ResetUsageRangeOnReopenAsync()
+    {
+        // The retained WebView may still be settling a suspend from the previous close.
+        if (_activity is { } activity) await activity.WhenSettled;
+        if (_exiting || !IsVisible || !_coreReady || _oauthInFlight) return;
+
+        try
+        {
+            await _webView.CoreWebView2.ExecuteScriptAsync(
+                "window.dispatchEvent(new Event('native:dashboardReopened'));");
+        }
+        catch (Exception ex) { Log($"could not reset usage range on reopen: {ex.Message}"); }
     }
 
     /// <summary>Toggle visibility — used by the tray left-click (popover-like).</summary>

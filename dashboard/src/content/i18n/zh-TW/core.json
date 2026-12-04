@@ -115,6 +115,7 @@
   "usage.overview.model_details_aria": "{{provider}} 模型詳情",
   "widgets.page.title": "小元件",
   "widgets.cta.open_gallery": "開啟小元件庫",
+  "widgets.cta.open_quota": "開啟桌面限額小元件",
   "widgets.cta.download": "下載 Mac App",
   "widgets.cta.macos_only": "僅限 macOS",
   "widgets.menubar.section.title": "選單欄",

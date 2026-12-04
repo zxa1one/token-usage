@@ -84,6 +84,7 @@
   "usage.overview.model_details_aria": "Modelldetails für {{provider}}",
   "widgets.page.title": "Widgets",
   "widgets.cta.open_gallery": "Widget-Galerie öffnen",
+  "widgets.cta.open_quota": "Desktop-Limit-Widget öffnen",
   "widgets.cta.download": "Mac App herunterladen",
   "widgets.cta.macos_only": "Nur macOS",
   "widgets.menubar.section.title": "Menüleiste",

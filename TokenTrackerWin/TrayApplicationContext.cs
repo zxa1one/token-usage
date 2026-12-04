@@ -297,10 +297,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void UpdateLimitsPolling() => _poller.IncludeLimits = _petWindow?.IsVisible == true || _quotaWindow?.Enabled == true;
 
-    private void ToggleQuota()
+    private void ToggleQuota() => SetQuotaWidgetEnabled(_quotaWindow?.Enabled != true);
+
+    private void SetQuotaWidgetEnabled(bool enabled)
     {
         _quotaWindow ??= new QuotaWidgetWindow(_server, OpenDashboard, _widgetWebViewEnvironment);
-        _quotaWindow.SetEnabled(!_quotaWindow.Enabled);
+        _quotaWindow.SetEnabled(enabled);
         _quotaItem.Checked = _quotaWindow.Enabled;
         if (_lastLimitsJson is not null) _quotaWindow.ApplyLimits(_lastLimitsJson);
         UpdateLimitsPolling();
@@ -839,6 +841,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 break;
             case "checkForUpdates" when !Constants.IsPersonalEdition:
                 OnCheckUpdatesClicked();
+                break;
+            case "openQuotaWidget" when Constants.IsPersonalEdition:
+                SetQuotaWidgetEnabled(true);
                 break;
             case "openAbout":
                 OpenInBrowser(Constants.GitHubUrl);

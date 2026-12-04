@@ -115,6 +115,7 @@
   "usage.overview.model_details_aria": "{{provider}} 模型详情",
   "widgets.page.title": "小组件",
   "widgets.cta.open_gallery": "打开小组件库",
+  "widgets.cta.open_quota": "打开桌面限额小组件",
   "widgets.cta.download": "下载 Mac App",
   "widgets.cta.macos_only": "仅限 macOS",
   "widgets.menubar.section.title": "菜单栏",

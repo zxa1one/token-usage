@@ -102,6 +102,7 @@
   "usage.overview.model_details_aria": "{{provider}} のモデル詳細",
   "widgets.page.title": "ウィジェット",
   "widgets.cta.open_gallery": "ウィジェットギャラリーを開く",
+  "widgets.cta.open_quota": "デスクトップの利用枠ウィジェットを開く",
   "widgets.cta.download": "Mac アプリをダウンロード",
   "widgets.cta.macos_only": "macOS 限定",
   "widgets.menubar.section.title": "メニューバー",
