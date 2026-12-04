@@ -278,6 +278,7 @@
   "settings.menubar.iconStyle": "Menüleisten-Icon",
   "settings.menubar.iconStyleHint": "Wähle, wer in der Menüleiste wohnt. Katze und Haustier laufen schneller, während deine KI-Tools Tokens verbrauchen.",
   "settings.menubar.iconStyle.clawd": "Clawd",
+  "settings.menubar.iconStyle.dinosaur": "Pixel-Dinosaurier",
   "settings.menubar.iconStyle.cat": "Katze",
   "settings.menubar.iconStyle.pet": "Mein Haustier",
   "settings.menubar.iconStyle.static": "Statisch",

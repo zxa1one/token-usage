@@ -1,0 +1,152 @@
+name: Build Token usage for Windows
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VITE_TOKENTRACKER_PERSONAL: "1"
+      TOKENTRACKER_BUILD_PET: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.2
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build local-only dashboard and stage runtime
+        shell: pwsh
+        run: |
+          npm ci --prefix dashboard --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run dashboard:build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!(Test-Path dashboard/dist/.personal-dashboard)) { throw "Personal-mode dashboard marker missing" }
+          powershell -ExecutionPolicy Bypass -File TokenTrackerWin/scripts/bundle-node.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Adapt the personal dinosaur icon for Windows
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $icon = "TokenTrackerWin/assets/trayicon.ico"
+          $source = [Drawing.Image]::FromFile((Resolve-Path "dashboard/public/token-usage-icon.png"))
+          $frames = @()
+          foreach ($size in @(16,24,32,48,64,128,256)) {
+            $bitmap = [Drawing.Bitmap]::new($size, $size)
+            $graphics = [Drawing.Graphics]::FromImage($bitmap)
+            $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+            $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
+            $graphics.DrawImage($source, 0, 0, $size, $size)
+            $buffer = [IO.MemoryStream]::new()
+            $bitmap.Save($buffer, [Drawing.Imaging.ImageFormat]::Png)
+            $frames += @{ size = $size; bytes = $buffer.ToArray() }
+            $buffer.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
+          }
+          $source.Dispose()
+          $writer = [IO.BinaryWriter]::new([IO.File]::Create((Resolve-Path $icon)))
+          $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$frames.Count)
+          $offset = 6 + 16 * $frames.Count
+          foreach ($frame in $frames) {
+            $sizeByte = [byte]($frame.size % 256)
+            $writer.Write($sizeByte); $writer.Write($sizeByte)
+            $writer.Write([byte]0); $writer.Write([byte]0)
+            $writer.Write([uint16]1); $writer.Write([uint16]32)
+            $writer.Write([uint32]($frame.bytes.Length)); $writer.Write([uint32]$offset)
+            $offset += $frame.bytes.Length
+          }
+          foreach ($frame in $frames) { $writer.Write([byte[]]$frame.bytes) }
+          $writer.Dispose()
+          Copy-Item $icon TokenTrackerWin/assets/tray-mascot-onDark.ico -Force
+          Copy-Item $icon TokenTrackerWin/assets/tray-mascot-onLight.ico -Force
+
+      - name: Test Windows host and build self-contained executable
+        shell: pwsh
+        run: |
+          dotnet test TokenTrackerWin.Tests/TokenTrackerWin.Tests.csproj -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish TokenTrackerWin/TokenTrackerWin.csproj -c Release -r win-x64 --self-contained true -p:TokenUsagePersonalEdition=true -o TokenTrackerWin/publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item TokenTrackerWin/EmbeddedServer TokenTrackerWin/publish/EmbeddedServer -Recurse
+          Copy-Item LICENSE,THIRD_PARTY_NOTICES.md TokenTrackerWin/publish/
+          $required = @(
+            "TokenTrackerWin/publish/TokenTracker.exe",
+            "TokenTrackerWin/publish/EmbeddedServer/node.exe",
+            "TokenTrackerWin/publish/EmbeddedServer/tokentracker/bin/tracker.js",
+            "TokenTrackerWin/publish/EmbeddedServer/tokentracker/dashboard/dist/index.html",
+            "TokenTrackerWin/publish/EmbeddedServer/tokentracker/dashboard/dist/quota.html",
+            "TokenTrackerWin/publish/EmbeddedServer/tokentracker/dashboard/dist/.personal-dashboard"
+          )
+          foreach ($path in $required) { if (!(Test-Path $path)) { throw "Missing $path" } }
+          & TokenTrackerWin/publish/EmbeddedServer/node.exe TokenTrackerWin/publish/EmbeddedServer/tokentracker/bin/tracker.js --help
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Smoke test the bundled loopback server
+        shell: pwsh
+        run: |
+          $server = Resolve-Path TokenTrackerWin/publish/EmbeddedServer
+          $entry = Join-Path $server "tokentracker/bin/tracker.js"
+          $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = $listener.LocalEndpoint.Port
+          $listener.Stop()
+          $smokeHome = Join-Path $env:RUNNER_TEMP "token-usage-smoke"
+          New-Item -ItemType Directory -Path $smokeHome | Out-Null
+          $env:HOME = $smokeHome
+          $env:USERPROFILE = $smokeHome
+          $env:TOKENTRACKER_APP_SHELL = "windows"
+          $env:TOKENTRACKER_NATIVE_SYNC_OWNER = "windows-host"
+          $env:TOKENTRACKER_WSL_MODE = "native-only"
+          $process = Start-Process -FilePath (Join-Path $server "node.exe") -ArgumentList ('"' + $entry + '" serve --port ' + $port + ' --no-open --no-sync --no-replace') -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $smokeHome "stdout.log") -RedirectStandardError (Join-Path $smokeHome "stderr.log")
+          try {
+            $dashboard = $null
+            foreach ($attempt in 1..30) {
+              if ($process.HasExited) { throw "Bundled server exited with code $($process.ExitCode)" }
+              try {
+                $dashboard = Invoke-WebRequest -Uri "http://127.0.0.1:$port/dashboard" -TimeoutSec 2
+                if ($dashboard.StatusCode -eq 200) { break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$dashboard -or $dashboard.Content -notmatch '/assets/.*\.js') { throw "Bundled dashboard did not load" }
+            $icon = Invoke-WebRequest -Uri "http://127.0.0.1:$port/token-usage-icon.png" -TimeoutSec 4
+            if ($icon.StatusCode -ne 200 -or $icon.Headers["Content-Type"] -notmatch 'image/png') { throw "Bundled icon did not load" }
+          } catch {
+            Get-Content (Join-Path $smokeHome "stdout.log"),(Join-Path $smokeHome "stderr.log")
+            throw
+          } finally { if (!$process.HasExited) { Stop-Process -Id $process.Id -Force } }
+
+      - name: Build per-user installer and portable zip
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          if (!(Test-Path $iscc)) { throw "Could not find Inno Setup" }
+          & $iscc "/DMyAppVersion=$version" "/DTokenUsagePersonalEdition=1" TokenTrackerWin\installer\TokenTracker.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path release-output | Out-Null
+          Copy-Item TokenTrackerWin/installer/Output/Token-usage-Windows-x64-Setup.exe release-output/
+          tar.exe -a -cf release-output/Token-usage-Windows-x64-Portable.zip -C TokenTrackerWin/publish .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $portable = tar.exe -tf release-output/Token-usage-Windows-x64-Portable.zip
+          if ($LASTEXITCODE -or !($portable -match '\.personal-dashboard$')) { throw "Missing personal dashboard marker in Windows zip" }
+
+      - name: Upload Windows builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: Token-usage-Windows-x64
+          path: release-output/*
+          if-no-files-found: error
+          compression-level: 0

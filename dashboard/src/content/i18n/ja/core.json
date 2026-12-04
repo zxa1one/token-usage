@@ -370,6 +370,7 @@
   "settings.menubar.iconStyle": "メニューバーアイコン",
   "settings.menubar.iconStyleHint": "メニューバーに住むキャラクターを選択します。AIツールがトークンを消費している間、ネコとペットは速く走ります。",
   "settings.menubar.iconStyle.clawd": "Clawd",
+  "settings.menubar.iconStyle.dinosaur": "ドット絵の恐竜",
   "settings.menubar.iconStyle.cat": "ネコ",
   "settings.menubar.iconStyle.pet": "マイペット",
   "settings.menubar.iconStyle.static": "静的",

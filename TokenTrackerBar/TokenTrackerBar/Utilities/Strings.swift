@@ -26,7 +26,12 @@ enum Strings {
         }
     }
 
-    static var appTitle: String { "TokenTracker" }
+    static var appTitle: String { PersonalEdition.isEnabled ? PersonalEdition.name : "TokenTracker" }
+    static var personalMore: String { t("More", "更多", "更多", "その他", "더 보기") }
+    static var personalNavigation: String { t("Toggle navigation", "切换导航", "切換導航", "ナビゲーションを切り替える", "탐색 전환") }
+    static var personalIPCheck: String { t("Claude IP Check", "Claude IP 检查", "Claude IP 檢查", "Claude IP チェック", "Claude IP 확인") }
+    static var personalServiceStatus: String { t("Service Status", "服务状态", "服務狀態", "サービス状態", "서비스 상태") }
+    static var personalDinosaur: String { t("Pixel Dinosaur", "像素小恐龙", "像素小恐龍", "ドット絵の恐竜", "픽셀 공룡") }
     static var serverUnavailable: String { t("Server Unavailable", "服务器不可用", "伺服器不可用", "サーバーを利用できません", "서버를 사용할 수 없음") }
     static var serverStarting: String { t("Starting TokenTracker", "正在启动 TokenTracker", "正在啟動 TokenTracker", "TokenTracker を起動中", "TokenTracker 시작 중") }
     static var serverPreparing: String { t("This usually takes a few seconds.", "通常只需要几秒钟。", "通常只需要幾秒鐘。", "通常は数秒で完了します。", "보통 몇 초 정도 걸립니다.") }

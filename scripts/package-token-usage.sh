@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
-  printf 'Usage: %s <original TokenTracker.app> <new Token usage.app>\n' "$0" >&2
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+  printf 'Usage: %s <original TokenTracker.app> <new Token usage.app> [native executable]\n' "$0" >&2
   exit 2
 fi
 
@@ -36,6 +36,12 @@ stage=$(mktemp -d "$(dirname "$output")/.token-usage.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/Token usage.app"
 ditto "$original" "$app"
+executable=$(plutil -extract CFBundleExecutable raw "$original_plist")
+if [ "$#" -eq 3 ]; then
+  cp "$3" "$app/Contents/MacOS/$executable"
+else
+  bash "$repo/scripts/build-token-usage-native.sh" "$app/Contents/MacOS/$executable"
+fi
 resources="$app/Contents/Resources"
 embedded="$resources/EmbeddedServer/tokentracker"
 mv "$embedded/dashboard/dist" "$stage/original-dashboard"
@@ -47,6 +53,7 @@ done
 
 iconset="$stage/TokenUsage.iconset"
 icon="$repo/dashboard/public/token-usage-icon.png"
+cp "$icon" "$resources/TokenUsageIcon.png"
 mkdir "$iconset"
 for size in 16 32 128 256 512; do
   pixels=$((size * 2))
@@ -58,9 +65,12 @@ iconutil -c icns "$iconset" -o "$resources/TokenUsage.icns"
 plist="$app/Contents/Info.plist"
 plutil -replace CFBundleDisplayName -string 'Token usage' "$plist"
 plutil -replace CFBundleName -string 'Token usage' "$plist"
+plutil -insert TokenUsagePersonalEdition -bool YES "$plist"
+plutil -insert LSMinimumSystemVersionByArchitecture -xml '<dict><key>arm64</key><string>12.0</string><key>x86_64</key><string>13.0</string></dict>' "$plist"
 # Resolve the personal ICNS instead of the upstream app icon in Assets.car.
 plutil -remove CFBundleIconName "$plist"
 plutil -replace CFBundleIconFile -string 'TokenUsage.icns' "$plist"
-codesign --force --sign - --preserve-metadata=identifier,entitlements,requirements,flags "$app"
+codesign -d --entitlements :- "$original" > "$stage/app-entitlements.plist" 2>/dev/null
+codesign --force --sign - --entitlements "$stage/app-entitlements.plist" "$app"
 codesign --verify --deep --strict "$app"
 mv "$app" "$output"

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu as DropdownMenu } from "@base-ui/react/menu";
 import {
@@ -588,11 +588,40 @@ function MoreMenu() {
   );
 }
 
+function PersonalTopNavigation({ pathname }) {
+  useLocale();
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  const items = getNavGroups()[0].items.filter(
+    (item) => item.to !== "/widgets" || !(isNativeWindowsApp() || isNativeLinuxApp()),
+  );
+  const activeIndex = items.findIndex((item) => isActive(pathname, item.to));
+  return (
+    <div className="tt-personal-navigation-bar">
+      <nav
+        aria-label={copy("nav.nav_label")}
+        className="tt-personal-navigation"
+        style={{ "--tt-tab-count": items.length, "--tt-tab-active": Math.max(0, activeIndex) }}
+      >
+        <span className="tt-personal-nav-highlight" data-inactive={activeIndex < 0 || undefined} aria-hidden="true" />
+        {items.map(({ id, to, icon: Icon, label }, index) => (
+          <Link key={id} to={to} title={label} aria-current={index === activeIndex ? "page" : undefined}>
+            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+      <div className="tt-personal-theme">
+        <ThemePill theme={theme} resolvedTheme={resolvedTheme} onSetTheme={setTheme} />
+      </div>
+    </div>
+  );
+}
+
 function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
   const brand = PERSONAL_DASHBOARD ? "Token usage" : "Token Tracker";
   return (
-    <header className={cn("grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800", !PERSONAL_DASHBOARD && "lg:hidden")}>
-      <div className="lg:hidden">
+    <header className={cn("grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800", PERSONAL_DASHBOARD ? "tt-personal-topbar" : "lg:hidden")}>
+      <div className={PERSONAL_DASHBOARD ? "invisible" : "lg:hidden"}>
         <IconButton
           buttonRef={menuButtonRef}
           title={copy("nav.menu")}
@@ -628,6 +657,9 @@ export function AppLayout({ children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef(null);
   const mainContentRef = useRef(null);
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  const hasNativeToolbar = PERSONAL_DASHBOARD && typeof window !== "undefined" && window.__TOKEN_USAGE_NATIVE_TOOLBAR__ === true;
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
@@ -645,6 +677,17 @@ export function AppLayout({ children }) {
     }
   }, []);
 
+  useLayoutEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    if (!PERSONAL_DASHBOARD || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = mainContentRef.current?.animate?.(
+      [{ opacity: 0.65, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 200, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
+    );
+    return () => animation?.cancel();
+  }, [pathname]);
+
   /** macOS WKWebView：底层由 NSVisualEffectView 提供模糊，Web 根布局透明，侧栏浮在背景上；浏览器仍用灰色底。 */
   const nativeEmbed = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -659,7 +702,7 @@ export function AppLayout({ children }) {
         nativeEmbed ? "bg-transparent" : "bg-oai-gray-100 dark:bg-oai-gray-950",
       )}
     >
-      {nativeEmbed && (
+      {nativeEmbed && !hasNativeToolbar && (
         <div
           className="h-7 shrink-0"
           style={{ WebkitAppRegion: "drag" }}
@@ -667,15 +710,15 @@ export function AppLayout({ children }) {
         />
       )}
       <div className="flex-1 min-h-0 flex">
-        <Sidebar collapsed={collapsed} onToggleCollapsed={toggle} />
-        <MobileDrawer
+        {!PERSONAL_DASHBOARD && <Sidebar collapsed={collapsed} onToggleCollapsed={toggle} />}
+        {!PERSONAL_DASHBOARD && <MobileDrawer
           open={drawerOpen}
           onClose={closeDrawer}
           onDesktopBreakpointClose={closeDrawerForDesktop}
-        />
+        />}
         {/* lg：与侧栏内容区对齐 — 侧栏底部按钮区为 px-2 py-3；主卡右侧/底侧用 pr-3 pb-3 与 py-3 视觉一致，避免仅靠 p-2 显得贴边 */}
         {/* Mac App：`lg:pr-3 lg:pb-3` (12pt) 须与 Swift `DashboardChromeMetrics.mainGutterPoints` 一致，主卡圆角由 `--tt-main-card-radius` 注入 */}
-        <div className="flex-1 min-w-0 min-h-0 p-2 lg:pl-0 lg:pr-3 lg:pb-3 flex flex-col">
+        <div className={cn("flex-1 min-w-0 min-h-0 p-2 flex flex-col", PERSONAL_DASHBOARD ? "lg:px-3 lg:pb-3" : "lg:pl-0 lg:pr-3 lg:pb-3")}>
           <div
             className={cn(
               "flex-1 min-h-0 flex flex-col bg-oai-white dark:bg-oai-gray-900 border border-oai-gray-200 dark:border-oai-gray-800 overflow-hidden",
@@ -683,7 +726,8 @@ export function AppLayout({ children }) {
               !nativeEmbed && "shadow-sm",
             )}
           >
-            <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />
+            {!hasNativeToolbar && <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />}
+            {PERSONAL_DASHBOARD && <PersonalTopNavigation pathname={pathname} />}
             <div
               ref={mainContentRef}
               id="app-main-content"

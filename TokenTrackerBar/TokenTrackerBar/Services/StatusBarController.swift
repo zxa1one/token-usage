@@ -1197,6 +1197,12 @@ final class StatusBarController: NSObject {
         settingsItem.target = self
         menu.addItem(settingsItem)
 
+        if PersonalEdition.isEnabled {
+            let moreItem = NSMenuItem(title: Strings.personalMore, action: nil, keyEquivalent: "")
+            moreItem.submenu = DashboardWindowController.shared.makeToolsMenu()
+            menu.addItem(moreItem)
+        }
+
         menu.addItem(.separator())
 
         // ── Group 2: Display Surfaces & Components ──
@@ -1226,7 +1232,7 @@ final class StatusBarController: NSObject {
             let iconStyleItem = NSMenuItem(title: Strings.menuIconStyle, action: nil, keyEquivalent: "")
             let iconStyleMenu = NSMenu()
             let currentStyle = animator?.iconStyle ?? .clawd
-            for style in MenuBarIconStyle.allCases {
+            for style in MenuBarIconStyle.availableStyles {
                 let item = NSMenuItem(title: iconStyleLabel(style), action: #selector(selectIconStyle(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = style.rawValue
@@ -1296,11 +1302,12 @@ final class StatusBarController: NSObject {
         displayItem.submenu = displayMenu
         menu.addItem(displayItem)
 
-        // Desktop Pet
-        let petItem = NSMenuItem(title: Strings.menuDesktopPet, action: #selector(toggleDesktopPet), keyEquivalent: "")
-        petItem.target = self
-        petItem.state = desktopPetController.isVisible ? .on : .off
-        menu.addItem(petItem)
+        if !PersonalEdition.isEnabled {
+            let petItem = NSMenuItem(title: Strings.menuDesktopPet, action: #selector(toggleDesktopPet), keyEquivalent: "")
+            petItem.target = self
+            petItem.state = desktopPetController.isVisible ? .on : .off
+            menu.addItem(petItem)
+        }
 
         menu.addItem(.separator())
 
@@ -1337,22 +1344,26 @@ final class StatusBarController: NSObject {
         // would install the official app over the dev one. The tag-keyed update
         // observer below self-guards when the item is absent.
         #if !DEBUG
-        let updateTitle = UpdateChecker.shared.statusText ?? Strings.menuCheckForUpdates
-        let updateItem = NSMenuItem(title: updateTitle, action: #selector(checkForUpdates), keyEquivalent: "u")
-        updateItem.tag = Self.updateMenuItemTag
-        updateItem.target = self
-        updateItem.isEnabled = !UpdateChecker.shared.isBusy
-        menu.addItem(updateItem)
+        if !PersonalEdition.isEnabled {
+            let updateTitle = UpdateChecker.shared.statusText ?? Strings.menuCheckForUpdates
+            let updateItem = NSMenuItem(title: updateTitle, action: #selector(checkForUpdates), keyEquivalent: "u")
+            updateItem.tag = Self.updateMenuItemTag
+            updateItem.target = self
+            updateItem.isEnabled = !UpdateChecker.shared.isBusy
+            menu.addItem(updateItem)
+        }
         #endif
 
         let version = UpdateChecker.shared.currentVersion()
-        let aboutItem = NSMenuItem(title: "TokenTracker v\(version)", action: #selector(openAbout), keyEquivalent: "")
+        let aboutItem = NSMenuItem(title: "\(Strings.appTitle) v\(version)", action: #selector(openAbout), keyEquivalent: "")
         aboutItem.target = self
         menu.addItem(aboutItem)
 
-        let starItem = NSMenuItem(title: Strings.menuStarOnGitHub, action: #selector(openGitHub), keyEquivalent: "")
-        starItem.target = self
-        menu.addItem(starItem)
+        if !PersonalEdition.isEnabled {
+            let starItem = NSMenuItem(title: Strings.menuStarOnGitHub, action: #selector(openGitHub), keyEquivalent: "")
+            starItem.target = self
+            menu.addItem(starItem)
+        }
 
         menu.delegate = self
 
@@ -1490,6 +1501,7 @@ final class StatusBarController: NSObject {
         case .bot: return Strings.petCharacterBot
         case .cat: return Strings.iconStyleCat
         case .pet: return Strings.iconStyleMyPet
+        case .dinosaur: return Strings.personalDinosaur
         case .static: return Strings.iconStyleStatic
         }
     }

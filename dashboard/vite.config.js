@@ -1328,7 +1328,7 @@ export default defineConfig(({ mode, command }) => {
     main: path.resolve(ROOT_DIR, "index.html"),
   };
   if (!personalDashboard) rollupInput.share = path.resolve(ROOT_DIR, "share.html");
-  if (!personalDashboard && process.env.TOKENTRACKER_BUILD_PET === "1") {
+  if (process.env.TOKENTRACKER_BUILD_PET === "1") {
     rollupInput.pet = path.resolve(ROOT_DIR, "pet.html");
     rollupInput.quota = path.resolve(ROOT_DIR, "quota.html");
   }

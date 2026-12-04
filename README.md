@@ -1,12 +1,12 @@
 # Token usage
 
-Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/TokenTracker/releases/tag/v1.5.41) 的 macOS 个人用量工具。侧栏提供用量、会话、限额、菜单栏与小组件和设置。顶栏的「更多」可打开桌面宠物、Skills、Claude IP 检查和服务状态。
+Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/TokenTracker/releases/tag/v1.5.41) 的 macOS 个人用量工具。侧栏提供用量、会话、限额、菜单栏与小组件和设置。在窗口原生标题栏和 macOS 菜单栏的「更多」中可以打开桌面宠物、Skills、Claude IP 检查和服务状态。
 
 在 [Releases](../../releases) 下载 macOS 安装包。个人版使用 TokenTracker 的本机记录，云同步和应用统计上报默认关闭。
 
 ## 本地打包
 
-准备官方 **TokenTracker v1.5.41** 的 macOS 应用后执行：
+安装 Xcode 或 Apple Command Line Tools，准备官方 **TokenTracker v1.5.41** 的 macOS 应用后运行以下命令。打包脚本会编译新的原生程序，并使用官方应用中的运行时和小组件资源。
 
 ```sh
 npm --prefix dashboard ci

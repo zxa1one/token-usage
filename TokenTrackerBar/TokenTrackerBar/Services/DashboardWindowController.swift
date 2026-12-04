@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 @MainActor
-final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
     /// Matches the `AppLayout` main content gutter `lg:pr-3 lg:pb-3` (12pt) in `dashboard`,
     /// used to approximate concentric rounding between the main card and the window.
@@ -18,6 +18,8 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
     }
 
     static let shared = DashboardWindowController()
+    private static let toolbarBrand = NSToolbarItem.Identifier("TokenUsageBrand")
+    private static let toolbarMore = NSToolbarItem.Identifier("TokenUsageMore")
 
     private var window: NSWindow?
     /// True when `theme === "system"`: leave the window `appearance` nil to follow the system; otherwise pin light/dark.
@@ -78,6 +80,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
 
         // Reuse existing window if possible
         if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             // Reopening a window that never loaded must start a new attempt,
@@ -100,8 +103,10 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
         contentController.add(self, name: "nativeOAuth")
         contentController.add(self, name: "nativeBridge")
         // Earliest paint: transparent root so NSVisualEffectView is visible (index.html also sets native-app via nativeBridge).
+        let nativeToolbarFlag = PersonalEdition.isEnabled ? "window.__TOKEN_USAGE_NATIVE_TOOLBAR__ = true;" : ""
         let transparencyBootstrap = """
         (function(){
+          \(nativeToolbarFlag)
           window.__TOKENTRACKER_CLOUD_EXPORT__ = true;
           window.__TOKENTRACKER_LOCAL_EXPORT__ = true;
           document.documentElement.classList.add('native-app');
@@ -144,26 +149,28 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
             dashboardBackground.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
 
-        // Titlebar drag area — transparent, sits above webView so window is draggable
-        let dragBar = TitlebarDragView()
-        dragBar.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(dragBar)
-
         // Loading overlay with spinner
         installLoadingOverlay(in: container)
 
+        let webTop = PersonalEdition.isEnabled ? container.safeAreaLayoutGuide.topAnchor : container.topAnchor
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: container.topAnchor),
+            webView.topAnchor.constraint(equalTo: webTop),
             webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            dragBar.topAnchor.constraint(equalTo: container.topAnchor),
-            dragBar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            dragBar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            // Must match dashboard `AppLayout` top `h-7` (28pt) drag strip. A taller bar covers the
-            // sidebar Sign in button, causing mouseDown to be consumed by performDrag.
-            dragBar.heightAnchor.constraint(equalToConstant: 28),
         ])
+        if !PersonalEdition.isEnabled {
+            let dragBar = TitlebarDragView()
+            dragBar.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(dragBar, positioned: .above, relativeTo: webView)
+            NSLayoutConstraint.activate([
+                dragBar.topAnchor.constraint(equalTo: container.topAnchor),
+                dragBar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                dragBar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                // Matches the dashboard's h-7 drag strip.
+                dragBar.heightAnchor.constraint(equalToConstant: 28),
+            ])
+        }
 
         // Create window
         let window = NSWindow(
@@ -173,11 +180,19 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
             defer: false
         )
         window.minSize = NSSize(width: 800, height: 600)
-        window.title = NativeQAProfile.current == nil ? "TokenTracker" : "TokenTracker QA"
+        window.title = NativeQAProfile.current == nil ? Strings.appTitle : "TokenTracker QA"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         let toolbar = NSToolbar(identifier: "DashboardToolbar")
         toolbar.showsBaselineSeparator = false
+        if PersonalEdition.isEnabled {
+            toolbar.delegate = self
+            if #available(macOS 13, *) {
+                toolbar.centeredItemIdentifiers = [Self.toolbarBrand]
+            } else {
+                toolbar.centeredItemIdentifier = Self.toolbarBrand
+            }
+        }
         window.toolbar = toolbar
         window.toolbarStyle = .unifiedCompact
         window.contentView = container
@@ -619,10 +634,72 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
 
     /// Open the dashboard and navigate directly to the Settings page.
     func showSettings() {
+        showPage(at: "/settings")
+    }
+
+    func showTool(_ tool: PersonalEdition.Tool) {
+        showPage(at: tool.rawValue)
+    }
+
+    private func showPage(at path: String) {
         DashboardPresentationCoordinator.shared.showDashboard()
-        if let url = URL(string: Constants.serverBaseURL + "/settings?app=1") {
+        if let url = URL(string: Constants.serverBaseURL + path + "?app=1") {
             loadDashboard(url)
         }
+    }
+
+    func makeToolsMenu() -> NSMenu {
+        let menu = NSMenu(title: Strings.personalMore)
+        for tool in PersonalEdition.Tool.allCases {
+            let item = NSMenuItem(title: tool.title, action: #selector(chooseTool(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = tool.rawValue
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func chooseTool(_ sender: NSMenuItem) {
+        guard let path = sender.representedObject as? String,
+              let tool = PersonalEdition.Tool(rawValue: path) else { return }
+        showTool(tool)
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.toolbarBrand, .flexibleSpace, Self.toolbarMore]
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        switch identifier {
+        case Self.toolbarBrand:
+            item.label = PersonalEdition.name
+            let title = NSTextField(labelWithString: PersonalEdition.name)
+            title.font = .systemFont(ofSize: 13, weight: .semibold)
+            let icon = NSImageView(image: PersonalEdition.icon(size: 20) ?? NSImage())
+            let brand = NSStackView(views: [icon, title])
+            brand.orientation = .horizontal
+            brand.alignment = .centerY
+            brand.spacing = 7
+            item.view = brand
+        case Self.toolbarMore:
+            item.label = Strings.personalMore
+            let button = NSPopUpButton(frame: .zero, pullsDown: true)
+            let menu = makeToolsMenu()
+            menu.insertItem(NSMenuItem(title: Strings.personalMore, action: nil, keyEquivalent: ""), at: 0)
+            button.menu = menu
+            button.selectItem(at: 0)
+            button.setAccessibilityLabel(Strings.personalMore)
+            button.sizeToFit()
+            item.view = button
+        default:
+            return nil
+        }
+        return item
     }
 
     /// Called when `tokentracker://auth/done` deep link is received after browser login.
@@ -760,11 +837,11 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
         if oauthInFlight && completedNativeOAuth {
             completeNativeOAuth()
         }
-        // Disable text selection and leave top spacing for the transparent titlebar.
+        // The personal edition reserves its titlebar in AppKit.
         let css = """
             * { -webkit-user-select: none !important; } \
             input, textarea { -webkit-user-select: text !important; } \
-            .native-app header { padding-top: 36px !important; } \
+            \(PersonalEdition.isEnabled ? "" : ".native-app header { padding-top: 36px !important; }") \
             ::-webkit-scrollbar { display: none !important; }
             """
         let escapedCSS = css

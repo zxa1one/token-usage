@@ -6,15 +6,21 @@ enum MenuBarIconStyle: String, CaseIterable {
     case cat
     case bot
     case pet
+    case dinosaur
     case `static`
 
     static let defaultsKey = "MenuBarIconStyle"
+    private static let personalDefaultsKey = "TokenUsageMenuBarIconStyle"
+    static var availableStyles: [Self] { PersonalEdition.isEnabled ? allCases : allCases.filter { $0 != .dinosaur } }
     /// Legacy bool key from the pre-0.81 "Animated icon" toggle.
     static let legacyAnimationEnabledKey = "MenuBarAnimationEnabled"
 
     /// Reads the persisted style. Migrates the legacy animation toggle:
     /// users who had explicitly disabled animation keep a static icon.
     static func current(defaults: UserDefaults = .standard) -> MenuBarIconStyle {
+        if PersonalEdition.isEnabled {
+            return defaults.string(forKey: personalDefaultsKey).flatMap(MenuBarIconStyle.init(rawValue:)) ?? .dinosaur
+        }
         if let raw = defaults.string(forKey: defaultsKey),
            let style = MenuBarIconStyle(rawValue: raw) {
             return style
@@ -26,7 +32,7 @@ enum MenuBarIconStyle: String, CaseIterable {
     }
 
     static func setCurrent(_ style: MenuBarIconStyle, defaults: UserDefaults = .standard) {
-        defaults.set(style.rawValue, forKey: defaultsKey)
+        defaults.set(style.rawValue, forKey: PersonalEdition.isEnabled ? personalDefaultsKey : defaultsKey)
     }
 }
 
@@ -63,7 +69,7 @@ enum MenuBarRunnerPace {
             case .syncing: return 0.2
             case .sprinting: return 0.08
             }
-        case .pet:
+        case .pet, .dinosaur:
             switch motion {
             case .sleeping: return 0.6
             case .idle: return 0.4

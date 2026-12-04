@@ -25,8 +25,10 @@ struct TokenTrackerBarApp: App {
                     // "Check for Updates" is unavailable in Debug (Dev variant)
                     // builds — it would install the official app over the dev one.
                     #if !TOKENTRACKER_NATIVE_QA && !DEBUG
-                    Button(Strings.menuCheckForUpdates) {
-                        UpdateChecker.shared.check(silent: false)
+                    if !PersonalEdition.isEnabled {
+                        Button(Strings.menuCheckForUpdates) {
+                            UpdateChecker.shared.check(silent: false)
+                        }
                     }
                     #endif
                 }
@@ -36,6 +38,13 @@ struct TokenTrackerBarApp: App {
                     }
                     .keyboardShortcut(",", modifiers: .command)
                 }
+                #if TOKEN_USAGE_PERSONAL_EDITION
+                CommandMenu(Strings.personalMore) {
+                    ForEach(PersonalEdition.Tool.allCases, id: \.self) { tool in
+                        Button(tool.title) { DashboardWindowController.shared.showTool(tool) }
+                    }
+                }
+                #endif
                 // Default Help menu shows "Help isn't available" — open the website.
                 #if !TOKENTRACKER_NATIVE_QA
                 CommandGroup(replacing: .help) {

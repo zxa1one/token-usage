@@ -23,8 +23,15 @@ internal static class Constants
     /// </summary>
     public const int StartupTimeoutSeconds = 90;
 
+#if TOKEN_USAGE_PERSONAL_EDITION
+    public static bool IsPersonalEdition => true;
+    public const string AppDisplayName = "Token usage";
+    public const string GitHubUrl = "https://github.com/zxa1one/token-usage";
+#else
+    public static bool IsPersonalEdition => false;
     public const string AppDisplayName = "TokenTracker";
     public const string GitHubUrl = "https://github.com/xiufengsun/TokenTracker";
+#endif
 
     /// <summary>HKCU Run-key value name used for launch-at-startup.</summary>
     public const string StartupRegistryValueName = "TokenTracker";

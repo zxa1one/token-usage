@@ -20,15 +20,25 @@
   #define MyAppVersion "0.0.0"
 #endif
 
-#define MyAppName "TokenTracker"
-#define MyAppPublisher "TokenTracker"
-#define MyAppURL "https://www.tokentracker.cc"
+#ifdef TokenUsagePersonalEdition
+  #define MyAppName "Token usage"
+  #define MyAppPublisher "ZXAether"
+  #define MyAppURL "https://github.com/zxa1one/token-usage"
+#else
+  #define MyAppName "TokenTracker"
+  #define MyAppPublisher "TokenTracker"
+  #define MyAppURL "https://www.tokentracker.cc"
+#endif
 #define MyAppExeName "TokenTracker.exe"
 
 [Setup]
 ; Stable per-product GUID — keep constant so upgrades replace in place and
 ; uninstall stays a single Add/Remove Programs entry.
+#ifdef TokenUsagePersonalEdition
+AppId={{FD1D90C1-BABA-4D20-AE9A-081F359E3719}
+#else
 AppId={{8F2A6C71-4E9D-4B7A-9C3E-1D5F0A2B6E84}
+#endif
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -42,7 +52,11 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 SetupIconFile=..\assets\trayicon.ico
 OutputDir=Output
+#ifdef TokenUsagePersonalEdition
+OutputBaseFilename=Token-usage-Windows-x64-Setup
+#else
 OutputBaseFilename=TokenTracker-Setup-v{#MyAppVersion}
+#endif
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

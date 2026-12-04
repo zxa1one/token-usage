@@ -370,6 +370,7 @@
   "settings.menubar.iconStyle": "메뉴 막대 아이콘",
   "settings.menubar.iconStyleHint": "메뉴 막대에 살 캐릭터를 선택하세요. AI 도구가 토큰을 소모하는 동안 고양이와 펫이 더 빨리 달립니다.",
   "settings.menubar.iconStyle.clawd": "Clawd",
+  "settings.menubar.iconStyle.dinosaur": "픽셀 공룡",
   "settings.menubar.iconStyle.cat": "고양이",
   "settings.menubar.iconStyle.pet": "내 펫",
   "settings.menubar.iconStyle.static": "정적",

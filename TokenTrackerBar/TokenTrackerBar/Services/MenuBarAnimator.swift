@@ -70,6 +70,9 @@ final class MenuBarAnimator {
     private lazy var catFrames = buildCatFrames()
     private lazy var catSleepFrames = buildCatSleepFrames()
     private lazy var catDisconnectedFrame = buildCatDisconnectedFrame()
+    private lazy var dinosaurFrame = buildDinosaurFrame()
+    private lazy var dinosaurActiveFrame = buildDinosaurFrame(yOffset: 2)
+    private lazy var dinosaurDisconnectedFrame = buildDinosaurFrame(opacity: 0.45)
 
     /// Persisted icon style (UserDefaults, with legacy toggle migration).
     var iconStyle: MenuBarIconStyle {
@@ -132,6 +135,25 @@ final class MenuBarAnimator {
             applyBot()
         case .pet:
             applyPet()
+        case .dinosaur:
+            if currentState == .disconnected {
+                setButtonImage(dinosaurDisconnectedFrame)
+            } else if !reduceMotion && (currentState == .syncing || isSprinting) {
+                let interval = MenuBarRunnerPace.frameInterval(style: .dinosaur, motion: runnerMotion)
+                startAnimation(frames: [dinosaurFrame, dinosaurActiveFrame], interval: interval)
+            } else {
+                setButtonImage(dinosaurFrame)
+            }
+        }
+    }
+
+    private func buildDinosaurFrame(yOffset: CGFloat = 0, opacity: CGFloat = 1) -> NSImage {
+        guard let icon = PersonalEdition.icon(size: 18) else { return fallbackIcon }
+        return NSImage(size: canvasSize, flipped: false) { _ in
+            NSGraphicsContext.current?.imageInterpolation = .none
+            icon.draw(in: NSRect(x: 2, y: 2 + yOffset, width: 18, height: 18), from: .zero,
+                      operation: .sourceOver, fraction: opacity)
+            return true
         }
     }
 

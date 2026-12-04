@@ -32,6 +32,12 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(TokenUsagePersonalEdition)' == 'true'">
+    <DefineConstants>$(DefineConstants);TOKEN_USAGE_PERSONAL_EDITION</DefineConstants>
+    <Product>Token usage</Product>
+    <Company>ZXAether</Company>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Floating 1.0.* so restore picks the latest Evergreen-compatible runtime loader. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />

@@ -203,8 +203,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _menu.Items.Add(CreateSeparator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(_silentItem);
-        _menu.Items.Add(_checkUpdatesItem);
-        _menu.Items.Add(_starItem);
+        if (!Constants.IsPersonalEdition)
+        {
+            _menu.Items.Add(_checkUpdatesItem);
+            _menu.Items.Add(_starItem);
+        }
         _menu.Items.Add(CreateSeparator());
         _menu.Items.Add(_quitItem);
         ApplyLocaleToMenu();
@@ -262,9 +265,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _updateChecker.IntegrityCheckFailed += () => PostToUi(() =>
             _trayIcon.ShowBalloonTip(8000, _updateStrings.IntegrityErrorTitle,
                 _updateStrings.IntegrityErrorMessage, ToolTipIcon.Warning));
-        _ = Task.Run(() => _updateChecker.CheckAsync(silent: true));
-        _updateCheckTimer.Tick += (_, _) => _ = Task.Run(() => _updateChecker.CheckAsync(silent: true));
-        _updateCheckTimer.Start();
+        if (!Constants.IsPersonalEdition)
+        {
+            _ = Task.Run(() => _updateChecker.CheckAsync(silent: true));
+            _updateCheckTimer.Tick += (_, _) => _ = Task.Run(() => _updateChecker.CheckAsync(silent: true));
+            _updateCheckTimer.Start();
+        }
 
         // A stored preference (user toggled the pet at least once) always wins;
         // only first launches fall back to the show-on-manual-run default.
@@ -797,7 +803,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         switch (key)
         {
-            case "autoUpdateEnabled" when value is bool enabled:
+            case "autoUpdateEnabled" when !Constants.IsPersonalEdition && value is bool enabled:
                 _updateChecker.AutoUpdateEnabled = enabled;
                 break;
             case "launchAtLogin" when value is bool launch:
@@ -831,7 +837,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             case "syncNow":
                 _server.TriggerSync();
                 break;
-            case "checkForUpdates":
+            case "checkForUpdates" when !Constants.IsPersonalEdition:
                 OnCheckUpdatesClicked();
                 break;
             case "openAbout":

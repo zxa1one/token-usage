@@ -471,10 +471,17 @@ function MenuBarDisplayCard() {
     return { slot, currentValue, options, item };
   });
 
-  const iconStyles = ["clawd", "bot", "cat", "pet", "static"];
-  const iconStyle = iconStyles.includes(settings?.menuBarIconStyle)
+  const iconOptions = [
+    ...(PERSONAL_DASHBOARD ? [{ value: "dinosaur", label: copy("settings.menubar.iconStyle.dinosaur") }] : []),
+    { value: "clawd", label: copy("settings.menubar.iconStyle.clawd") },
+    { value: "bot", label: copy("settings.menubar.iconStyle.bot") },
+    { value: "cat", label: copy("settings.menubar.iconStyle.cat") },
+    { value: "pet", label: copy("settings.menubar.iconStyle.pet") },
+    { value: "static", label: copy("settings.menubar.iconStyle.static") },
+  ];
+  const iconStyle = iconOptions.some(({ value }) => value === settings?.menuBarIconStyle)
     ? settings.menuBarIconStyle
-    : "clawd";
+    : iconOptions[0].value;
   const toastOnReset = settings?.toastOnReset !== false;
   const confettiOnReset = settings?.confettiOnReset !== false;
 
@@ -508,13 +515,7 @@ function MenuBarDisplayCard() {
           hint={copy("settings.menubar.iconStyleHint")}
           value={iconStyle}
           disabled={!available}
-          options={[
-            { value: "clawd", label: copy("settings.menubar.iconStyle.clawd") },
-            { value: "bot", label: copy("settings.menubar.iconStyle.bot") },
-            { value: "cat", label: copy("settings.menubar.iconStyle.cat") },
-            { value: "pet", label: copy("settings.menubar.iconStyle.pet") },
-            { value: "static", label: copy("settings.menubar.iconStyle.static") },
-          ]}
+          options={iconOptions}
           onChange={(next) => setSetting("menuBarIconStyle", next)}
         />
         <MenuBarToggleRow

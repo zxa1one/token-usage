@@ -620,6 +620,7 @@ pet.menubar.hint,ui,PetPage,PetPage,pet_menubar_hint,"Your pet replaces the menu
 settings.menubar.iconStyle,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style,"Menu bar icon",,active
 settings.menubar.iconStyleHint,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style_hint,"Choose who lives in the menu bar. The cat and your pet run faster while your AI tools are burning tokens.",,active
 settings.menubar.iconStyle.clawd,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style_clawd,"Clawd",,active
+settings.menubar.iconStyle.dinosaur,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style_dinosaur,"Pixel Dinosaur",,active
 settings.menubar.iconStyle.bot,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style_bot,"Bot",,active
 settings.menubar.iconStyle.cat,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style_cat,"Cat",,active
 settings.menubar.iconStyle.pet,ui,WidgetsPage,MenuBarDisplayCard,mb_icon_style_pet,"My pet",,active

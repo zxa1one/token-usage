@@ -41,7 +41,7 @@ final class UpdateChecker {
     }
 
     func check(silent: Bool = false) {
-        guard !isBusy else { return }
+        guard !PersonalEdition.isEnabled, !isBusy else { return }
 
         // Auto-update toggle: silent checks are exclusively launch-time background
         // checks whose success path downloads and installs without prompting, so the
