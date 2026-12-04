@@ -119,6 +119,7 @@
   "widgets.cta.download": "下載 Mac App",
   "widgets.cta.macos_only": "僅限 macOS",
   "widgets.menubar.section.title": "選單欄",
+  "widgets.menubar.popover_title": "選單欄彈出視窗顯示內容",
   "widgets.gallery.section.title": "桌面小元件",
   "widgets.summary.name": "使用概覽",
   "widgets.summary.description": "今天和近 7 天的用量，以及緊湊趨勢線。",

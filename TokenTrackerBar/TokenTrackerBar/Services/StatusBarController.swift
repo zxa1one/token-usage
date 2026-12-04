@@ -793,8 +793,18 @@ final class StatusBarController: NSObject {
     // MARK: - Popover
 
     private func setupPopover() {
-        let rootView = DashboardView(viewModel: viewModel, serverManager: serverManager)
-            .frame(width: 480, height: Self.popoverHeight)
+        let width: CGFloat = 480
+        let rootView = DashboardView(
+            viewModel: viewModel,
+            serverManager: serverManager,
+            maximumHeight: Self.popoverHeight
+        ) { [weak self] height in
+            DispatchQueue.main.async { [weak self] in
+                let size = NSSize(width: width, height: height)
+                if self?.popover.contentSize != size { self?.popover.contentSize = size }
+            }
+        }
+        .frame(width: width)
 
         // macOS 26+: keep the SwiftUI content transparent (see `PopoverSurfaceBackground`) so the
         // system `NSPopover` chrome's automatic Liquid Glass (`NSGlassEffectView`, verified in the

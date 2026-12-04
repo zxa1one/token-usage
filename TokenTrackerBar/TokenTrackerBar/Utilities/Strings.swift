@@ -31,6 +31,10 @@ enum Strings {
     static var personalNavigation: String { t("Toggle navigation", "切换导航", "切換導航", "ナビゲーションを切り替える", "탐색 전환") }
     static var personalIPCheck: String { t("Claude IP Check", "Claude IP 检查", "Claude IP 檢查", "Claude IP チェック", "Claude IP 확인") }
     static var personalServiceStatus: String { t("Service Status", "服务状态", "服務狀態", "サービス状態", "서비스 상태") }
+    static var menuPopoverContent: String { t("Display Contents", "显示内容", "顯示內容", "表示項目", "표시 항목") }
+    static var menuPopoverDone: String { t("Done", "完成", "完成", "完了", "완료") }
+    static var menuPopoverCompanion: String { t("Companion", "顶部宠物", "頂部寵物", "上部のペット", "상단 펫") }
+    static var menuPopoverSummary: String { t("Usage Summary", "用量摘要", "用量摘要", "使用量の概要", "사용량 요약") }
     static var personalDinosaur: String { t("Pixel Dinosaur", "像素小恐龙", "像素小恐龍", "ドット絵の恐竜", "픽셀 공룡") }
     static var serverUnavailable: String { t("Server Unavailable", "服务器不可用", "伺服器不可用", "サーバーを利用できません", "서버를 사용할 수 없음") }
     static var serverStarting: String { t("Starting TokenTracker", "正在启动 TokenTracker", "正在啟動 TokenTracker", "TokenTracker を起動中", "TokenTracker 시작 중") }

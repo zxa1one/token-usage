@@ -106,6 +106,7 @@
   "widgets.cta.download": "Mac アプリをダウンロード",
   "widgets.cta.macos_only": "macOS 限定",
   "widgets.menubar.section.title": "メニューバー",
+  "widgets.menubar.popover_title": "メニューバーのポップオーバー表示項目",
   "widgets.gallery.section.title": "デスクトップウィジェット",
   "widgets.summary.name": "使用状況の概要",
   "widgets.summary.description": "今日と直近 7 日間の使用状況、コンパクトなトレンドライン付き。",

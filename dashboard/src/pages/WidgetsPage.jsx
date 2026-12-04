@@ -424,6 +424,7 @@ function MenuBarSelectRow({ label, hint, value, options, disabled, onChange }) {
 
 function MenuBarDisplayCard() {
   const { available, settings, setSetting } = useNativeSettings();
+  const popoverOptions = Array.isArray(settings?.menuBarPopoverOptions) ? settings.menuBarPopoverOptions : [];
 
   const availableItems = useMemo(() => {
     const nativeItems = Array.isArray(settings?.menuBarAvailableItems)
@@ -488,6 +489,24 @@ function MenuBarDisplayCard() {
   return (
     <article className="rounded-xl border border-oai-gray-200 bg-white p-5 transition-colors duration-200 dark:border-oai-gray-800 dark:bg-oai-gray-900 sm:p-6">
       <MenuBarPreview slotConfigs={slotConfigs} showStats={showStats} />
+
+      {popoverOptions.length ? (
+        <details className="mt-5 rounded-xl border border-oai-gray-200 px-4 dark:border-oai-gray-700">
+          <summary className="cursor-pointer py-3 text-sm font-medium">
+            {copy("widgets.menubar.popover_title")}
+          </summary>
+          <div className="divide-y divide-oai-gray-100 border-t border-oai-gray-100 dark:divide-oai-gray-800 dark:border-oai-gray-800">
+            {popoverOptions.map(({ key, label }) => (
+              <MenuBarToggleRow
+                key={key}
+                label={label}
+                checked={settings[key] !== false}
+                onChange={() => setSetting(key, settings[key] === false)}
+              />
+            ))}
+          </div>
+        </details>
+      ) : null}
 
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         {slotConfigs.map(({ slot, currentValue, options }) => (

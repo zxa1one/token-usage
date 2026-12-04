@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   isBridgeAvailable,
   isNativeApp,
+  isNativeEmbed,
   nativeAction,
   onNativeSettings,
   requestNativeSettings,
@@ -20,7 +21,7 @@ import {
  */
 export function useNativeSettings() {
   const [settings, setSettings] = useState(null);
-  const available = isNativeApp() && isBridgeAvailable();
+  const available = isBridgeAvailable() && (isNativeApp() || isNativeEmbed());
 
   useEffect(() => {
     if (!available) return undefined;

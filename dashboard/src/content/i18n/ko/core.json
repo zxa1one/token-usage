@@ -106,6 +106,7 @@
   "widgets.cta.download": "Mac 앱 다운로드",
   "widgets.cta.macos_only": "macOS 전용",
   "widgets.menubar.section.title": "메뉴 막대",
+  "widgets.menubar.popover_title": "메뉴 막대 팝오버 표시 항목",
   "widgets.gallery.section.title": "데스크톱 위젯",
   "widgets.summary.name": "사용량 요약",
   "widgets.summary.description": "오늘과 7일간의 사용량을 간결한 추세선으로 보여줍니다.",

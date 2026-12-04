@@ -3,6 +3,8 @@ import SwiftUI
 struct FooterView: View {
     var horizontalPadding: CGFloat = 20
     var verticalPadding: CGFloat = 6
+    var contentOptionsTitle: String?
+    var onContentOptions: (() -> Void)?
 
     @State private var hoveringDashboard = false
     @State private var hoveringQuit = false
@@ -30,7 +32,20 @@ struct FooterView: View {
                 hoveringDashboard = hovering
             }
 
-            Spacer()
+            Spacer(minLength: 0)
+
+            if let contentOptionsTitle, let onContentOptions {
+                Button(action: onContentOptions) {
+                    Label(contentOptionsTitle, systemImage: "slider.horizontal.3")
+                        .font(.caption)
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .pointingHandCursor()
+
+                Spacer(minLength: 0)
+            }
 
             Button {
                 AppDelegate.requestQuit()

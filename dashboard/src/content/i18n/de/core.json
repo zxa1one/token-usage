@@ -88,6 +88,7 @@
   "widgets.cta.download": "Mac App herunterladen",
   "widgets.cta.macos_only": "Nur macOS",
   "widgets.menubar.section.title": "Menüleiste",
+  "widgets.menubar.popover_title": "Inhalte des Menüleistenfensters",
   "widgets.gallery.section.title": "Desktop-Widgets",
   "widgets.summary.name": "Nutzungsübersicht",
   "widgets.summary.description": "Nutzung von heute und den letzten 7 Tagen mit kompaktem Trend.",

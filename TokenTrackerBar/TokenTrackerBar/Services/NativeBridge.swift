@@ -318,7 +318,7 @@ final class NativeBridge {
             menuBarItems,
             allowedIDs: Set(availableItemIDs)
         )
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "showStats": UserDefaults.standard.object(forKey: "MenuBarShowStats") as? Bool ?? true,
             "menuBarItems": normalizedMenuBarItems,
             "menuBarAvailableItems": MenuBarDisplayPreferences.availableItemsPayload(
@@ -353,6 +353,13 @@ final class NativeBridge {
             "limitsDisplayMode": limitsSettings.displayMode.bridgeKey,
             "limitsPreferences": limitsSettings.limitsPreferencesPayload,
         ]
+        if PersonalEdition.isEnabled {
+            let sections = MenuBarPopoverSection.allCases
+            payload["menuBarPopoverOptions"] = sections.map { ["key": $0.settingKey, "label": $0.title] }
+            for section in sections {
+                payload[section.settingKey] = MenuBarPopoverPreferences.shared.isVisible(section)
+            }
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
               let json = String(data: data, encoding: .utf8) else { return }
         let js = "window.dispatchEvent(new CustomEvent('native:settings', { detail: \(json) }));"
@@ -506,7 +513,10 @@ final class NativeBridge {
                 return
             }
         default:
-            break
+            if PersonalEdition.isEnabled, let visible = value as? Bool,
+               let section = MenuBarPopoverSection.allCases.first(where: { $0.settingKey == key }) {
+                MenuBarPopoverPreferences.shared.setVisible(visible, for: section)
+            }
         }
         pushSettings()
     }
