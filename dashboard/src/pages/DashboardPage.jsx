@@ -70,6 +70,7 @@ import {
   refreshDashboardAggregates,
 } from "../lib/dashboard-refresh";
 
+const DEFAULT_PERIOD = PERSONAL_DASHBOARD ? "day" : "month";
 const PERIODS = ["day", "week", "month", "total", "custom"];
 let trendReturnEntry = null;
 const DETAILS_DATE_KEYS = new Set(["day", "hour", "month"]);
@@ -364,7 +365,7 @@ export function DashboardPage({
   const location = useLocation();
   const navigationType = useNavigationType();
   const [trendReturn] = useState(() => navigationType === "POP" && trendReturnEntry?.key === location.key ? trendReturnEntry : null);
-  const [selectedPeriod, setSelectedPeriod] = useState(trendReturn?.period ?? "month");
+  const [selectedPeriod, setSelectedPeriod] = useState(trendReturn?.period ?? DEFAULT_PERIOD);
   const [customFrom, setCustomFrom] = useState(trendReturn?.from ?? null);
   const [customTo, setCustomTo] = useState(trendReturn?.to ?? null);
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
@@ -914,11 +915,11 @@ export function DashboardPage({
     return count;
   }, [signedIn, mockEnabled, heatmap?.active_days, heatmap?.weeks, heatmapDaily]);
 
-  const [prevPeriod, setPrevPeriod] = useState("month");
+  const [prevPeriod, setPrevPeriod] = useState(DEFAULT_PERIOD);
   const handlePeriodChange = useCallback((p) => {
     if (accountView && !publicMode) recordCloudPromptIntent(auth?.userId, "history");
     if (p === "custom") {
-      setPrevPeriod((prev) => (prev === "custom" ? "month" : prev));
+      setPrevPeriod((prev) => (prev === "custom" ? DEFAULT_PERIOD : prev));
       setSelectedPeriod((cur) => {
         // If already have custom dates, switch to custom immediately
         if (customFrom && customTo) return "custom";
