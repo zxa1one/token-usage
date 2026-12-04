@@ -23,7 +23,7 @@ actor APIClient {
         let token: String
     }
 
-    private let baseURL = Constants.serverBaseURL
+    private var baseURL: String { Constants.serverBaseURL }
     private let session: URLSession
     private let syncSession: URLSession
     private let decoder: JSONDecoder

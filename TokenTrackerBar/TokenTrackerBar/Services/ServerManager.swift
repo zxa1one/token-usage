@@ -33,6 +33,7 @@ final class ServerManager: ObservableObject {
 
     private var serverProcess: Process?
     private var healthCheckTask: Task<Void, Never>?
+    private var startupInProgress = false
 
     // MARK: - Lifecycle
 
@@ -41,6 +42,9 @@ final class ServerManager: ObservableObject {
     /// health checks, this is a no-op — it never tears down a healthy server.
     func ensureServerRunning() async {
         guard !NativeQAProfile.isQABuild else { fatalError("Native QA cannot launch or replace a server") }
+        guard !startupInProgress else { return }
+        startupInProgress = true
+        defer { startupInProgress = false }
         if let process = serverProcess, process.isRunning,
            await APIClient.shared.checkServerHealth() {
             status = .running
@@ -50,11 +54,20 @@ final class ServerManager: ObservableObject {
         // on wake instead of running stale-server cleanup against that process.
         status = .starting
 
-        // Try embedded server first
+        let previousPort = Constants.serverPort
         if let embedded = findEmbeddedServer() {
+            if PersonalEdition.isEnabled {
+                do {
+                    try await startPersonalServer(nodePath: embedded.nodePath, entryPath: embedded.entryPath)
+                } catch {
+                    status = .failed(Strings.embeddedServerLaunchFailed(error.localizedDescription))
+                    return
+                }
+            } else {
             // Replace a stale TokenTracker server, never an unknown listener.
-            await killExistingServerOnPort(nodePath: embedded.nodePath, entryPath: embedded.entryPath)
-            launchServer(nodePath: embedded.nodePath, entryPath: embedded.entryPath)
+                await killExistingServerOnPort(nodePath: embedded.nodePath, entryPath: embedded.entryPath)
+                launchServer(nodePath: embedded.nodePath, entryPath: embedded.entryPath)
+            }
         } else if await APIClient.shared.checkServerHealth() {
             // No embedded server, but an external one is already running — reuse it
             status = .running
@@ -72,6 +85,9 @@ final class ServerManager: ObservableObject {
         let started = await waitForServer(timeout: 15)
         if started {
             status = .running
+            if Constants.serverPort != previousPort {
+                DashboardWindowController.shared.updateServerOrigin()
+            }
             startHealthCheckLoop(ownership: .ownedProcess)
         } else {
             status = .failed(Strings.serverNotResponding(port: Constants.serverPort))
@@ -214,11 +230,35 @@ final class ServerManager: ObservableObject {
 
     // MARK: - Launch Server
 
+    private func startPersonalServer(nodePath: String, entryPath: String) async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("token-usage-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let ready = directory.appendingPathComponent("port")
+        launchServer(nodePath: nodePath, entryPath: entryPath, readyFile: ready)
+
+        let deadline = Date().addingTimeInterval(15)
+        while serverProcess?.isRunning == true && Date() < deadline {
+            if let value = try? String(contentsOf: ready, encoding: .utf8),
+               let port = Int(value), (1...65535).contains(port) {
+                Constants.setManagedServerPort(port)
+                return
+            }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        stopServer()
+        throw NSError(domain: "TokenUsageLocalServer", code: 1, userInfo: [
+            NSLocalizedDescriptionKey: Strings.serverNotResponding(port: Constants.preferredServerPort),
+        ])
+    }
+
     /// Launch using the embedded Node.js binary — no login shell needed.
-    private func launchServer(nodePath: String, entryPath: String) {
+    private func launchServer(nodePath: String, entryPath: String, readyFile: URL? = nil) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: nodePath)
-        process.arguments = [entryPath, "serve", "--port", "\(Constants.serverPort)", "--no-sync", "--no-open"]
+        var arguments = [entryPath, "serve", "--port", "\(Constants.serverPort)", "--no-sync", "--no-open"]
+        if readyFile != nil { arguments.append("--no-replace") }
+        process.arguments = arguments
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -227,6 +267,10 @@ final class ServerManager: ObservableObject {
         env["NODE_ENV"] = "production"
         env["HOME"] = NSHomeDirectory()
         env["TOKENTRACKER_APP_SHELL"] = "macos"
+        if let readyFile {
+            env["TOKENTRACKER_NATIVE_READY_FILE"] = readyFile.path
+            env["TOKENTRACKER_NATIVE_OWNER_PID"] = String(ProcessInfo.processInfo.processIdentifier)
+        }
         // Env var, not a Node argv flag: it survives proxy relaunch and
         // leaves the process command line recognizable to serve.js.
         if SystemCATrustPreference.isEnabled() {

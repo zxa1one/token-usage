@@ -69,6 +69,11 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
         loadDashboard(pendingDashboardURL)
     }
 
+    func updateServerOrigin() {
+        guard dashboardNavigationAllowed, let url = webView?.url, isLocalDashboardURL(url) else { return }
+        loadDashboard(url)
+    }
+
     /// Window-only presentation. App-wide activation/Dock policy is owned by
     /// `DashboardPresentationCoordinator` so every open/close entry shares the
     /// same lifecycle contract.
@@ -247,7 +252,13 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
             return
         }
         pendingDashboardURL = nil
-        var request = URLRequest(url: url)
+        var target = url
+        if PersonalEdition.isEnabled && isLocalDashboardURL(url),
+           var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            components.port = Constants.serverPort
+            target = components.url ?? url
+        }
+        var request = URLRequest(url: target)
         if let profile = NativeQAProfile.current {
             request.setValue(profile.serverChallenge, forHTTPHeaderField: "X-TokenTracker-QA-Challenge")
         }

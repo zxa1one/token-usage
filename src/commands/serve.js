@@ -72,6 +72,8 @@ function getLocalServerUrl(port) {
 
 async function cmdServe(argv) {
   const opts = parseArgs(argv);
+  const isManagedMacServer = process.env.TOKENTRACKER_APP_SHELL === "macos" &&
+    process.env.TOKENTRACKER_PERSONAL === "1" && Boolean(process.env.TOKENTRACKER_NATIVE_READY_FILE);
 
   // An explicit port may already belong to this exact installation (for
   // example a duplicate CLI launch or a native wake/retry). Detect that before
@@ -185,7 +187,7 @@ async function cmdServe(argv) {
   let port;
   try {
     port = await listenOnAvailablePort(server, opts.port, {
-      allowFallback: !opts.portExplicit,
+      allowFallback: isManagedMacServer || !opts.portExplicit,
       ensurePortFreeFn: opts.portExplicit && opts.replace !== false ? ensurePortFree : null,
       onRetry: (failedPort) => {
         process.stdout.write(`Port ${failedPort} unavailable, trying ${failedPort + 1}...\n`);
@@ -199,6 +201,38 @@ async function cmdServe(argv) {
     }
     process.exitCode = 1;
     return;
+  }
+
+  let nativeBackgroundSync;
+  let ownerWatch;
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    clearInterval(ownerWatch);
+    nativeBackgroundSync?.stop();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+
+  if (isManagedMacServer) {
+    const ownerPid = Number(process.env.TOKENTRACKER_NATIVE_OWNER_PID);
+    if (Number.isSafeInteger(ownerPid) && ownerPid > 1) {
+      // Use the app's PID, not process.ppid. Proxy setup can add a Node parent.
+      ownerWatch = setInterval(() => {
+        try { process.kill(ownerPid, 0); }
+        catch (error) { if (error.code === "ESRCH") shutdown(); }
+      }, 1000).unref();
+    }
+    try {
+      fssync.writeFileSync(process.env.TOKENTRACKER_NATIVE_READY_FILE, String(port), { mode: 0o600, flag: "wx" });
+    } catch (error) {
+      process.stderr.write(`Could not report local server readiness: ${error.message}\n`);
+      shutdown();
+      return;
+    }
   }
 
   {
@@ -271,7 +305,7 @@ async function cmdServe(argv) {
   // network request, or deep Codex archive scan). The macOS app owns its own
   // wake-aware refresh loop; running both loops made sync.lock nearly
   // continuous and starved provider notify syncs.
-  const nativeBackgroundSync = startNativeBackgroundSync({
+  nativeBackgroundSync = startNativeBackgroundSync({
     onError: (e) =>
       process.stdout.write(`Background local sync warning: ${e?.message || e}\n`),
   });
@@ -293,16 +327,6 @@ async function cmdServe(argv) {
     process.stderr.write(`Server error: ${e.message}\n`);
     process.exitCode = 1;
   });
-
-  // 5. Graceful shutdown
-  const shutdown = () => {
-    process.stdout.write("\nShutting down...\n");
-    nativeBackgroundSync?.stop();
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 3000);
-  };
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
 
   // Keep process alive
   await new Promise(() => {});

@@ -458,6 +458,61 @@ function collectChildOutput(child) {
   };
 }
 
+test("the managed macOS server reports a fallback port and exits when its app quits", async (t) => {
+  if (!fs.existsSync(path.join(__dirname, "..", "dashboard", "dist", "index.html"))) {
+    return t.skip("requires the built dashboard");
+  }
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tt-macos-managed-"));
+  const tracker = path.join(home, ".tokentracker", "tracker");
+  fs.mkdirSync(tracker, { recursive: true });
+  fs.writeFileSync(path.join(tracker, "cursors.json"), "{}\n");
+
+  const occupied = http.createServer((_req, res) => res.end("unrelated listener"));
+  await new Promise((resolve) => occupied.listen(0, "127.0.0.1", resolve));
+  const originalPort = occupied.address().port;
+  const owner = cp.spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  const ready = path.join(home, "port");
+  const child = cp.spawn(process.execPath, [
+    path.join(__dirname, "..", "bin", "tracker.js"), "serve", "--port", String(originalPort),
+    "--no-sync", "--no-open", "--no-replace",
+  ], {
+    env: {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      TOKENTRACKER_APP_SHELL: "macos",
+      TOKENTRACKER_PERSONAL: "1",
+      TOKENTRACKER_NO_TELEMETRY: "1",
+      TOKENTRACKER_NATIVE_READY_FILE: ready,
+      TOKENTRACKER_NATIVE_OWNER_PID: String(owner.pid),
+      TOKENTRACKER_PROXY_ENV_APPLIED: "1",
+      TOKENTRACKER_SKIP_LOCAL_RUNTIME_COPY: "1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const output = collectChildOutput(child);
+  t.after(async () => {
+    child.kill();
+    owner.kill();
+    await Promise.all([waitForChildExit(child), waitForChildExit(owner), closeServer(occupied)]);
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const deadline = Date.now() + 10000;
+  let port = 0;
+  while (!port && child.exitCode === null && Date.now() < deadline) {
+    if (fs.existsSync(ready)) port = Number(fs.readFileSync(ready, "utf8"));
+    if (!port) await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.ok(port > originalPort, output.stderr || "the app should get a new port");
+  await waitForLocalAuth(port, CURRENT_PACKAGE_VERSION);
+  assert.equal(await (await fetch(`http://127.0.0.1:${originalPort}`)).text(), "unrelated listener");
+
+  owner.kill();
+  await waitForChildExit(child);
+  assert.equal(child.exitCode, 0);
+});
+
 test("real serve entry exits duplicate cleanly without replacing the first process", async (t) => {
   if (!hasLsof()) return t.skip("requires lsof");
 
