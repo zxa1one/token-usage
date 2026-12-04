@@ -39,7 +39,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
           # Node 20 matches the engines field: build + publish on the minimum
           # supported runtime so the published artifact is verified against it.
