@@ -174,6 +174,7 @@ do {
       repoPath("TokenTrackerBar/Shared/NativeQAProfile.swift"),
       repoPath("TokenTrackerBar/TokenTrackerBar/Models/MenuBarDisplayPreferences.swift"),
       repoPath("TokenTrackerBar/TokenTrackerBar/Models/UsageLimits.swift"),
+      repoPath("TokenTrackerBar/TokenTrackerBar/Models/PersonalEdition.swift"),
       repoPath("TokenTrackerBar/TokenTrackerBar/Utilities/Strings.swift"),
       harnessPath,
     ];

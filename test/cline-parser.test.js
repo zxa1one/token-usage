@@ -415,8 +415,9 @@ test("Cline keeps cursor state unchanged when queue append fails", async (t) => 
     const cursors = {};
     const files = () => resolveClineSessionFiles(fakeEnv(home));
     await parseClineIncremental({ sessionFiles: files(), cursors, queuePath });
+    // Change the file length as well so a coarsely rounded mtime cannot hide the rewrite.
     writeMessages(home, "session-atomic", [{
-      id: "turn", role: "assistant", ts, metrics: { inputTokens: 200, outputTokens: 2 },
+      id: "turn", role: "assistant", ts, metrics: { inputTokens: 2000, outputTokens: 2 },
     }]);
     const before = JSON.parse(JSON.stringify(cursors));
     t.mock.method(fsp, "appendFile", async () => {
@@ -429,7 +430,7 @@ test("Cline keeps cursor state unchanged when queue append fails", async (t) => 
     assert.deepEqual(JSON.parse(JSON.stringify(cursors)), before);
     t.mock.restoreAll();
     await parseClineIncremental({ sessionFiles: files(), cursors, queuePath });
-    assert.equal(queueRows(queuePath).at(-1).total_tokens, 202);
+    assert.equal(queueRows(queuePath).at(-1).total_tokens, 2002);
     assert.equal(queueRows(queuePath).at(-1).conversation_count, 1);
     const idle = await parseClineIncremental({ sessionFiles: files(), cursors, queuePath });
     assert.equal(idle.bucketsQueued, 0);

@@ -46,6 +46,8 @@ test("App.jsx keeps menu bar configuration inside /widgets", () => {
 test("App.jsx routes to the desktop pet settings page", () => {
   const appPath = path.join(repoRoot, "dashboard/src/App.jsx");
   const source = fs.readFileSync(appPath, "utf8");
-  assert.equal(source.includes('"/pet-settings"'), true, "/pet-settings route should exist");
-  assert.equal(source.includes("PetPage"), true, "PetPage should be lazy-loaded and referenced");
+  const routes = fs.readFileSync(path.join(repoRoot, "dashboard/src/lib/host-mode.ts"), "utf8");
+  assert.match(routes, /pet:\s*"\/pet-settings"/);
+  assert.match(source, /const isPetPath = normalizedPath === DASHBOARD_TOOL_PATHS\.pet/);
+  assert.match(source, /else if \(isPetPath\) \{\s*PageComponent = PetPage;/);
 });

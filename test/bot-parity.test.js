@@ -91,9 +91,10 @@ test("visual scale agrees between web and macOS", () => {
 });
 
 test("the menu bar icon styles offered by the dashboard all exist in Swift", () => {
-  const web = read(WIDGETS_PAGE).match(/const iconStyles = (\[[^\]]+\])/);
-  assert.ok(web, "iconStyles must remain a literal array");
-  const offered = JSON.parse(web[1].replace(/'/g, '"'));
+  const web = read(WIDGETS_PAGE).match(/const iconOptions = \[([\s\S]*?)\n  \];/);
+  assert.ok(web, "iconOptions must be declared in the dashboard");
+  const offered = [...web[1].matchAll(/value:\s*"([a-z]+)"/g)].map((entry) => entry[1]);
+  assert.match(web[1], /PERSONAL_DASHBOARD \? \[\{ value: "dinosaur"/);
   assert.ok(offered.includes("bot"), "the bot icon style must be selectable");
 
   const swift = read(ICON_STYLE);
