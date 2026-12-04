@@ -67,22 +67,31 @@ stage=$(mktemp -d "$apps/.token-usage.XXXXXXXX")
 ditto --noqtn "$source" "$stage/Token usage.app"
 codesign --verify --deep --strict "$stage/Token usage.app"
 
-osascript -l JavaScript <<'JS'
+running=$(osascript -l JavaScript <<'JS'
 ObjC.import("AppKit");
 const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.tokentracker.bar");
-const instances = [];
+const pids = [];
 for (let i = 0; i < all.count; i++) {
   const app = all.objectAtIndex(i);
   const bundle = $.NSBundle.bundleWithURL(app.bundleURL);
   if (ObjC.unwrap(bundle.objectForInfoDictionaryKey("TokenUsagePersonalEdition")) !== true) continue;
   if (!app.terminate) throw new Error("Token usage could not quit for installation.");
-  instances.push(app);
+  pids.push(app.processIdentifier);
 }
-for (let i = 0; i < 40 && instances.some(app => !app.terminated); i++) {
-  $.NSThread.sleepForTimeInterval(0.2);
-}
-if (instances.some(app => !app.terminated)) throw new Error("Token usage is still running.");
+pids.join("\n");
 JS
+)
+while IFS= read -r pid; do
+  [[ "$pid" =~ ^[0-9]+$ ]] || continue
+  for attempt in {1..40}; do
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 0.2
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    printf 'Token usage is still running.\n' >&2
+    exit 1
+  fi
+done <<< "$running"
 
 if [ -e "$target" ]; then mv "$target" "$stage/previous.app"; fi
 if ! mv "$stage/Token usage.app" "$target"; then
