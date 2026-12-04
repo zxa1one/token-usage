@@ -164,7 +164,7 @@ jobs:
           ref: refs/tags/v${{ inputs.version }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
           cache: ${{ inputs.no_cache && '' || 'npm' }}
@@ -398,7 +398,7 @@ jobs:
           ref: refs/tags/v${{ inputs.version }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
           # Node 20 matches the macOS release job; the Node runtime that ships
           # INSIDE the app is pinned separately by bundle-node-linux.sh.
