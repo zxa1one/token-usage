@@ -232,10 +232,6 @@ html.native-app .tt-native-main-card {
   border-radius: var(--tt-main-card-radius, 1rem);
 }
 
-html.native-app .tt-personal-topbar {
-  padding-top: 0 !important;
-}
-
 /* Windows WebView2 native shell: DWM acrylic sits underneath the transparent page.
    Add a subtle tint so the sidebar/title strip reads like glass even when the
    OS backdrop has little content behind it to blur. */
@@ -1444,7 +1440,7 @@ html.native-windows-app .tt-native-glass-shell aside[data-native-sidebar] {
   --tw-ring-color: var(--tt-cloud-focus);
 }
 
-/* Token usage personal edition: navigation below the native title bar. */
+/* Token usage personal edition: navigation below the title. */
 .tt-personal-navigation-bar {
   display: flex;
   align-items: center;

@@ -592,11 +592,23 @@ function PersonalTopNavigation({ pathname }) {
 }
 
 function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
-  const brand = PERSONAL_DASHBOARD ? "Token usage" : "Token Tracker";
-  const iconSize = PERSONAL_DASHBOARD ? 32 : 24;
+  if (PERSONAL_DASHBOARD) {
+    return (
+      <header className="flex min-h-[62px] shrink-0 items-center px-5 py-2">
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-3 whitespace-nowrap rounded-sm text-[26px] font-semibold leading-none text-oai-black no-underline transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500 dark:text-oai-white"
+        >
+          <span>{"Token usage"}</span>
+          <img src="/token-usage-dinosaur.svg" alt="" width={46} height={44} />
+        </Link>
+      </header>
+    );
+  }
+
   return (
-    <header className={cn("grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800", PERSONAL_DASHBOARD ? "tt-personal-topbar" : "lg:hidden")}>
-      <div className={PERSONAL_DASHBOARD ? "invisible" : "lg:hidden"}>
+    <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800 lg:hidden">
+      <div className="lg:hidden">
         <IconButton
           buttonRef={menuButtonRef}
           title={copy("nav.menu")}
@@ -608,12 +620,12 @@ function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
         </IconButton>
       </div>
       <Link
-        to={PERSONAL_DASHBOARD ? "/dashboard" : "/landing"}
+        to="/landing"
         className="col-start-2 row-start-1 flex items-center gap-2 whitespace-nowrap no-underline hover:opacity-80 transition-opacity"
-        aria-label={brand}
+        aria-label="Token Tracker"
       >
-        <img src={PERSONAL_DASHBOARD ? "/token-usage-icon.png" : "/app-icon.png"} alt="" width={iconSize} height={iconSize} className="rounded-md" />
-        <span className={cn("font-semibold text-oai-black dark:text-oai-white", PERSONAL_DASHBOARD ? "text-lg" : "text-sm")}>{brand}</span>
+        <img src="/app-icon.png" alt="" width={24} height={24} className="rounded-md" />
+        <span className="text-sm font-semibold text-oai-black dark:text-oai-white">{"Token Tracker"}</span>
       </Link>
     </header>
   );
@@ -633,7 +645,7 @@ export function AppLayout({ children }) {
   const mainContentRef = useRef(null);
   const { pathname } = useLocation();
   const previousPath = useRef(pathname);
-  const hasNativeToolbar = PERSONAL_DASHBOARD && typeof window !== "undefined" && window.__TOKEN_USAGE_NATIVE_TOOLBAR__ === true;
+  const hasNativeTitlebar = PERSONAL_DASHBOARD && typeof window !== "undefined" && window.__TOKEN_USAGE_NATIVE_TITLEBAR__ === true;
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
@@ -676,7 +688,7 @@ export function AppLayout({ children }) {
         nativeEmbed ? "bg-transparent" : "bg-oai-gray-100 dark:bg-oai-gray-950",
       )}
     >
-      {nativeEmbed && !hasNativeToolbar && (
+      {nativeEmbed && !hasNativeTitlebar && (
         <div
           className="h-7 shrink-0"
           style={{ WebkitAppRegion: "drag" }}
@@ -700,7 +712,7 @@ export function AppLayout({ children }) {
               !nativeEmbed && "shadow-sm",
             )}
           >
-            {!hasNativeToolbar && <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />}
+            <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />
             {PERSONAL_DASHBOARD && <PersonalTopNavigation pathname={pathname} />}
             <div
               ref={mainContentRef}

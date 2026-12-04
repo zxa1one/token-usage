@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 @MainActor
-final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
     /// Matches the `AppLayout` main content gutter `lg:pr-3 lg:pb-3` (12pt) in `dashboard`,
     /// used to approximate concentric rounding between the main card and the window.
@@ -18,7 +18,6 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
     }
 
     static let shared = DashboardWindowController()
-    private static let toolbarBrand = NSToolbarItem.Identifier("TokenUsageBrand")
 
     private var window: NSWindow?
     /// True when `theme === "system"`: leave the window `appearance` nil to follow the system; otherwise pin light/dark.
@@ -107,10 +106,10 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
         contentController.add(self, name: "nativeOAuth")
         contentController.add(self, name: "nativeBridge")
         // Earliest paint: transparent root so NSVisualEffectView is visible (index.html also sets native-app via nativeBridge).
-        let nativeToolbarFlag = PersonalEdition.isEnabled ? "window.__TOKEN_USAGE_NATIVE_TOOLBAR__ = true;" : ""
+        let nativeTitlebarFlag = PersonalEdition.isEnabled ? "window.__TOKEN_USAGE_NATIVE_TITLEBAR__ = true;" : ""
         let transparencyBootstrap = """
         (function(){
-          \(nativeToolbarFlag)
+          \(nativeTitlebarFlag)
           window.__TOKENTRACKER_CLOUD_EXPORT__ = true;
           window.__TOKENTRACKER_LOCAL_EXPORT__ = true;
           document.documentElement.classList.add('native-app');
@@ -187,18 +186,12 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
         window.title = NativeQAProfile.current == nil ? Strings.appTitle : "TokenTracker QA"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        let toolbar = NSToolbar(identifier: "DashboardToolbar")
-        toolbar.showsBaselineSeparator = false
-        if PersonalEdition.isEnabled {
-            toolbar.delegate = self
-            if #available(macOS 13, *) {
-                toolbar.centeredItemIdentifiers = [Self.toolbarBrand]
-            } else {
-                toolbar.centeredItemIdentifier = Self.toolbarBrand
-            }
+        if !PersonalEdition.isEnabled {
+            let toolbar = NSToolbar(identifier: "DashboardToolbar")
+            toolbar.showsBaselineSeparator = false
+            window.toolbar = toolbar
+            window.toolbarStyle = .unifiedCompact
         }
-        window.toolbar = toolbar
-        window.toolbarStyle = PersonalEdition.isEnabled ? .unified : .unifiedCompact
         window.contentView = container
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -675,33 +668,6 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
         showTool(tool)
     }
 
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarDefaultItemIdentifiers(toolbar)
-    }
-
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.toolbarBrand, .flexibleSpace]
-    }
-
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        switch identifier {
-        case Self.toolbarBrand:
-            item.label = PersonalEdition.name
-            let title = NSTextField(labelWithString: PersonalEdition.name)
-            title.font = .systemFont(ofSize: 17, weight: .semibold)
-            let icon = NSImageView(image: PersonalEdition.icon(size: 28) ?? NSImage())
-            let brand = NSStackView(views: [icon, title])
-            brand.orientation = .horizontal
-            brand.alignment = .centerY
-            brand.spacing = 8
-            item.view = brand
-        default:
-            return nil
-        }
-        return item
-    }
-
     /// Called when `tokentracker://auth/done` deep link is received after browser login.
     func handleAuthDone() {
         DashboardPresentationCoordinator.shared.showDashboard()
@@ -837,7 +803,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, NSToolbarDele
         if oauthInFlight && completedNativeOAuth {
             completeNativeOAuth()
         }
-        // The personal edition reserves its titlebar in AppKit.
+        // The personal edition places the dashboard below the native titlebar.
         let css = """
             * { -webkit-user-select: none !important; } \
             input, textarea { -webkit-user-select: text !important; } \
