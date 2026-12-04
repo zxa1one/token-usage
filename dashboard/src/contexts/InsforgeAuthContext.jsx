@@ -18,6 +18,7 @@ import { copy } from "../lib/copy";
 import { getNativeOAuthBridge, isNativeApp, isNativeEmbed, isNativeLinuxApp, isNativeWindowsApp } from "../lib/native-bridge.js";
 import { restoreInsforgeUser } from "../lib/insforge-session-recovery.mjs";
 import { clearCloudPromptBackendState, cloudPromptOwnerFromToken } from "../lib/cloud-prompt-policy.js";
+import { PERSONAL_DASHBOARD } from "../lib/host-mode";
 
 const InsforgeAuthContext = createContext(null);
 
@@ -101,7 +102,7 @@ export function InsforgeAuthProvider({ children }) {
   }, [user?.id]);
 
   useEffect(() => {
-    if (!isCloudInsforgeConfigured()) {
+    if (PERSONAL_DASHBOARD || !isCloudInsforgeConfigured()) {
       setClient(null);
       setUser(null);
       setLoading(false);
@@ -319,15 +320,15 @@ export function InsforgeAuthProvider({ children }) {
   }, [client]);
 
   const value = useMemo(() => {
-    if (!isCloudInsforgeConfigured() || !client) {
+    if (PERSONAL_DASHBOARD || !isCloudInsforgeConfigured() || !client) {
       return {
         enabled: false,
-        configurationError: getInsforgeConfigurationError(),
-        connectionHost: getInsforgeConnectionHost(),
+        configurationError: PERSONAL_DASHBOARD ? null : getInsforgeConfigurationError(),
+        connectionHost: PERSONAL_DASHBOARD ? null : getInsforgeConnectionHost(),
         client: null,
         user: null,
         signedIn: false,
-        loading: isCloudInsforgeConfigured() && loading,
+        loading: !PERSONAL_DASHBOARD && isCloudInsforgeConfigured() && loading,
         displayName: "",
         refreshUser: async () => {},
         refreshDisplayName: async () => {},

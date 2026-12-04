@@ -260,7 +260,7 @@ async function cmdServe(argv) {
     }
   }
 
-  await maybeShowStarCta({ trackerDir });
+  if (process.env.TOKENTRACKER_PERSONAL !== "1") await maybeShowStarCta({ trackerDir });
 
   // The Windows desktop app keeps this server alive even when the dashboard
   // window is closed. Provider hooks are the fast path, but they can be removed

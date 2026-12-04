@@ -17,7 +17,7 @@ import {
 import { MenuBarSection, NativeAppFooter } from "../components/settings/MenuBarSection.jsx";
 import { NetworkSection } from "../components/settings/NetworkSection.jsx";
 import { LocalDataSection } from "../components/settings/LocalDataSection.jsx";
-import { isLocalDashboardHost } from "../lib/host-mode";
+import { isLocalDashboardHost, PERSONAL_DASHBOARD } from "../lib/host-mode";
 import { LIMIT_DISPLAY_MODES, useLimitsDisplayPrefs } from "../hooks/use-limits-display-prefs.js";
 import { useNativeSettings } from "../hooks/use-native-settings.js";
 import { useProxySettings } from "../hooks/use-proxy-settings.js";
@@ -42,6 +42,12 @@ const SETTINGS_GROUP_IDS = {
   APP: "app",
   DEVELOPER: "developer",
 };
+
+const OPTIONAL_SECTIONS = new Set([
+  SETTINGS_SECTION_IDS.ACCOUNT,
+  SETTINGS_SECTION_IDS.CLOUD,
+  SETTINGS_SECTION_IDS.LABS,
+]);
 
 function LimitsDisplayModeControl({ prefs }) {
   return (
@@ -75,6 +81,7 @@ export function SettingsPage() {
   const requestedSection = searchParams.get("section");
   const requestedSectionAvailable =
     Object.values(SETTINGS_SECTION_IDS).includes(requestedSection) &&
+    (!PERSONAL_DASHBOARD || !OPTIONAL_SECTIONS.has(requestedSection)) &&
     (requestedSection !== SETTINGS_SECTION_IDS.NATIVE_APP || nativeSettingsAvailable) &&
     (requestedSection !== SETTINGS_SECTION_IDS.NETWORK || proxySettingsAvailable) &&
     (requestedSection !== SETTINGS_SECTION_IDS.LOCAL_DATA || isLocalDashboardHost());
@@ -104,8 +111,8 @@ export function SettingsPage() {
     ...(nativeSettingsAvailable
       ? [{
           id: SETTINGS_SECTION_IDS.NATIVE_APP,
-          label: copy("settings.section.menubar"),
-          description: copy("settings.section.menubar.description"),
+          label: PERSONAL_DASHBOARD ? copy("settings.nav.group.app") : copy("settings.section.menubar"),
+          description: PERSONAL_DASHBOARD ? undefined : copy("settings.section.menubar.description"),
           group: SETTINGS_GROUP_IDS.APP,
           Icon: Monitor,
           content: <MenuBarSection />,
@@ -224,7 +231,7 @@ export function SettingsPage() {
       Icon: FlaskConical,
       content: <LabsSection />,
     },
-  ];
+  ].filter(({ id }) => !PERSONAL_DASHBOARD || !OPTIONAL_SECTIONS.has(id));
 
   const sectionGroups = [
     {
@@ -258,9 +265,11 @@ export function SettingsPage() {
             <h1 className="text-3xl font-semibold tracking-tight text-oai-black dark:text-white sm:text-4xl">
               {copy("settings.page.title")}
             </h1>
-            <p className="mt-2 text-sm leading-6 text-oai-gray-500 dark:text-oai-gray-400 sm:text-base">
-              {copy("settings.page.subtitle")}
-            </p>
+            {!PERSONAL_DASHBOARD && (
+              <p className="mt-2 text-sm leading-6 text-oai-gray-500 dark:text-oai-gray-400 sm:text-base">
+                {copy("settings.page.subtitle")}
+              </p>
+            )}
           </div>
 
           <div className="tt-settings-sections grid min-w-0 gap-6 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-8">
@@ -271,9 +280,11 @@ export function SettingsPage() {
               >
                 {sectionGroups.map(({ id: groupId, label: groupLabel, sections: groupSections }) => (
                   <div key={groupId} className="flex shrink-0 gap-1 md:block">
-                    <div className="hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-oai-gray-400 dark:text-oai-gray-500 md:block">
-                      {groupLabel}
-                    </div>
+                    {!PERSONAL_DASHBOARD && (
+                      <div className="hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-oai-gray-400 dark:text-oai-gray-500 md:block">
+                        {groupLabel}
+                      </div>
+                    )}
                     <div className="flex gap-1 md:flex-col">
                       {groupSections.map(({ id, label, Icon }) => {
                         const active = activeSection === id;
@@ -323,7 +334,7 @@ export function SettingsPage() {
                 </section>
               ))}
 
-              <NativeAppFooter />
+              {!PERSONAL_DASHBOARD && <NativeAppFooter />}
             </div>
           </div>
         </div>

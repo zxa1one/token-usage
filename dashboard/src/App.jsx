@@ -7,7 +7,8 @@ import { copy } from "./lib/copy";
 import { ThemeProvider } from "./ui/foundation/ThemeProvider.jsx";
 import { useInsforgeAuth } from "./contexts/InsforgeAuthContext.jsx";
 import { LoginModalProvider } from "./contexts/LoginModalContext.jsx";
-import { getBackendBaseUrl, getLeaderboardBaseUrl } from "./lib/config";
+import { getBackendBaseUrl, getLeaderboardBaseUrl, isLocalDashboard } from "./lib/config";
+import { DASHBOARD_TOOL_PATHS, PERSONAL_DASHBOARD, PERSONAL_DASHBOARD_PATHS } from "./lib/host-mode";
 import { isMockEnabled } from "./lib/mock-mode";
 import { isScreenshotModeEnabled } from "./lib/screenshot-mode";
 import { useCloudUsageSync } from "./hooks/use-cloud-usage-sync";
@@ -19,6 +20,7 @@ import { ToastProvider } from "./ui/components/Toast.jsx";
 import {
   getLeaderboardPreloadContextKey,
   markDashboardMainContentVisible,
+  preloadDashboardPageResource,
   preloadDashboardPageResources,
   preloadLeaderboardDefaultState,
 } from "./lib/dashboard-preload.js";
@@ -150,12 +152,11 @@ export default function App() {
     sharePathname === "/share.html" ||
     sharePathname.startsWith("/share/");
 
-  const isLocalMode =
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+  const isLocalMode = isLocalDashboard();
 
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   useEffect(() => {
+    if (PERSONAL_DASHBOARD) return;
     if (!insforge.signedIn || insforge.loading || !["/", "/dashboard"].includes(normalizedPath)) return;
     try {
       const next = window.sessionStorage.getItem("tt.cloud.return");
@@ -181,11 +182,10 @@ export default function App() {
       ? "unavailable"
       : cloudAuthSignedIn
         ? "cloud"
-        : signedIn
-          ? "local"
-          : "unavailable";
+        : "unavailable";
 
   const tryPreloadLeaderboardDefaultState = useCallback(() => {
+    if (isLocalMode) return;
     if (!dashboardMainContentVisibleRef.current) return;
     if (!mockEnabled && insforge.loading) return;
     if (!mockEnabled && !signedIn) return;
@@ -205,6 +205,7 @@ export default function App() {
     cloudAuthSignedIn,
     insforge.loading,
     insforge.user?.id,
+    isLocalMode,
     leaderboardAccessMode,
     mockEnabled,
     signedIn,
@@ -218,11 +219,16 @@ export default function App() {
     }
     if (!dashboardResourcePreloadStartedRef.current) {
       dashboardResourcePreloadStartedRef.current = true;
-      void preloadDashboardPageResources();
+      if (isLocalMode) {
+        void preloadDashboardPageResource("limits");
+      } else {
+        void preloadDashboardPageResources();
+      }
     }
     tryPreloadLeaderboardDefaultState();
   }, [
     isDashboardDefaultPath,
+    isLocalMode,
     tryPreloadLeaderboardDefaultState,
   ]);
 
@@ -250,13 +256,19 @@ export default function App() {
   const isCloudPath = normalizedPath === "/cloud";
   const isCheckoutPath = normalizedPath === "/billing/checkout";
   const isSelfHostPath = normalizedPath === "/self-host";
-  const isSkillsPath = normalizedPath === "/skills";
+  const isSkillsPath = normalizedPath === DASHBOARD_TOOL_PATHS.skills;
   const isSessionsPath = normalizedPath === "/sessions";
   const isWidgetsPath = normalizedPath === "/widgets";
-  const isPetPath = normalizedPath === "/pet-settings";
-  const isIpCheckPath = normalizedPath === "/ip-check";
-  const isServiceStatusPath = normalizedPath === "/service-status";
+  const isPetPath = normalizedPath === DASHBOARD_TOOL_PATHS.pet;
+  const isIpCheckPath = normalizedPath === DASHBOARD_TOOL_PATHS.ipCheck;
+  const isServiceStatusPath = normalizedPath === DASHBOARD_TOOL_PATHS.serviceStatus;
   const isAchievementsPath = normalizedPath === "/achievements";
+  if (PERSONAL_DASHBOARD && !PERSONAL_DASHBOARD_PATHS.has(normalizedPath)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  if (isLocalMode && (isLeaderboardPath || isAchievementsPath || profileUserId)) {
+    return <Navigate to="/dashboard" replace />;
+  }
   if (isLimitsPath || isSettingsPath || isCloudPath || isCheckoutPath || isSelfHostPath || isSkillsPath || isSessionsPath || isWidgetsPath || isPetPath || isIpCheckPath || isServiceStatusPath || isAchievementsPath) gate = "dashboard";
 
   let PageComponent = DashboardPage;
@@ -411,9 +423,13 @@ export default function App() {
             )}
             <Suspense fallback={null}>
               {showSidebar ? <CommandPalette /> : null}
-              <LoginModal />
-              <Analytics />
-              <SpeedInsights />
+              {!PERSONAL_DASHBOARD && (
+                <>
+                  <LoginModal />
+                  <Analytics />
+                  <SpeedInsights />
+                </>
+              )}
             </Suspense>
           </LoginModalProvider>
         </ToastProvider>

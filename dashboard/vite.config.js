@@ -207,10 +207,19 @@ function injectRichMeta(html, prefix) {
   return output;
 }
 
-function richLinkMetaPlugin() {
+function richLinkMetaPlugin(personalDashboard) {
   return {
     name: "tokentracker-rich-link-meta",
     transformIndexHtml(html, ctx) {
+      if (personalDashboard) {
+        return html
+          .replace("__TOKENTRACKER_TITLE__", "Token usage")
+          .replace(/^[ \t]*<(?:meta|link)\b[^>]*__TOKENTRACKER_[^>]*>\s*$/gm, "")
+          .replace(/^[ \t]*<link rel="(?:icon|apple-touch-icon)"[^>]*>\s*$/gm, "")
+          .replace("</head>", '  <link rel="icon" href="/token-usage-icon.png" type="image/png" />\n  </head>')
+          .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "")
+          .replace(/<main class="aeo-seed-content"[\s\S]*?<\/main>/, "");
+      }
       return injectRichMeta(html, resolveMetaPrefix(ctx));
     },
   };
@@ -1298,6 +1307,7 @@ function localDataApiPlugin() {
 
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, ROOT_DIR, "VITE_");
+  const personalDashboard = env.VITE_TOKENTRACKER_PERSONAL === "1";
   const backendConfiguration = validateInsforgeBuildEnv(env);
   if (backendConfiguration.errorCode)
     throw new Error(`InsForge frontend configuration rejected: ${backendConfiguration.errorCode}. Values were not logged.`);
@@ -1316,9 +1326,9 @@ export default defineConfig(({ mode, command }) => {
   // breaking the native OAuth callback (see CLAUDE.md). macOS never loads pet.html.
   const rollupInput = {
     main: path.resolve(ROOT_DIR, "index.html"),
-    share: path.resolve(ROOT_DIR, "share.html"),
   };
-  if (process.env.TOKENTRACKER_BUILD_PET === "1") {
+  if (!personalDashboard) rollupInput.share = path.resolve(ROOT_DIR, "share.html");
+  if (!personalDashboard && process.env.TOKENTRACKER_BUILD_PET === "1") {
     rollupInput.pet = path.resolve(ROOT_DIR, "pet.html");
     rollupInput.quota = path.resolve(ROOT_DIR, "quota.html");
   }
@@ -1334,11 +1344,12 @@ export default defineConfig(({ mode, command }) => {
           // EmbeddedServer bundles, so licenses travel with the shipped code.
           this.emitFile({ type: "asset", fileName: "THIRD_PARTY_NOTICES.txt",
             source: fs.readFileSync(path.join(REPO_ROOT, "THIRD_PARTY_NOTICES.md"), "utf8") });
+          if (personalDashboard) this.emitFile({ type: "asset", fileName: ".personal-dashboard", source: "1\n" });
         },
       },
       react(),
-      richLinkMetaPlugin(),
-      routeSeoPagesPlugin(),
+      richLinkMetaPlugin(personalDashboard),
+      ...(!personalDashboard ? [routeSeoPagesPlugin()] : []),
       ...(command === "serve" ? [localDataApiPlugin()] : []),
     ],
     ...(Object.keys(define).length ? { define } : {}),

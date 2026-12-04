@@ -33,7 +33,7 @@ import { startLocalUsageAutoRefresh } from "../lib/local-usage-auto-refresh";
 import { buildDailyBreakdownRange, selectDailyBreakdownRows } from "../lib/daily-breakdown";
 import { buildFleetData, buildTopModels, resolveDisplayTokens } from "../lib/model-breakdown";
 import { safeWriteClipboard } from "../lib/safe-browser";
-import { isProductionHost } from "../lib/host-mode";
+import { isProductionHost, PERSONAL_DASHBOARD } from "../lib/host-mode";
 import { isScreenshotModeEnabled } from "../lib/screenshot-mode";
 import {
   formatTimeZoneLabel,
@@ -1447,7 +1447,7 @@ export function DashboardPage({
       copy={copy}
       accountView={accountView}
       accountScopeSwitchable={accountScopeSwitchable}
-      onOpenShare={openShareModal}
+      onOpenShare={PERSONAL_DASHBOARD ? undefined : openShareModal}
       screenshotMode={screenshotMode}
       showExpiredGate={showExpiredGate}
       showAuthGate={showAuthGate}
@@ -1567,12 +1567,14 @@ export function DashboardPage({
       rightCardOrder={dashboardCardOrder.right.order}
       onRightReorder={dashboardCardOrder.right.reorder}
     />
-    <ShareModal
-      open={shareModalOpen}
-      onClose={closeShareModal}
-      data={shareCardData}
-      twitterText={screenshotTwitterText}
-    />
+    {!PERSONAL_DASHBOARD && (
+      <ShareModal
+        open={shareModalOpen}
+        onClose={closeShareModal}
+        data={shareCardData}
+        twitterText={screenshotTwitterText}
+      />
+    )}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { useLocale } from "../../hooks/useLocale.js";
 import { ConfirmModal } from "../../ui/components";
 import { showToast } from "../../ui/components/Toast.jsx";
 import { STATUSPAGE_URL } from "../../lib/config";
+import { PERSONAL_DASHBOARD } from "../../lib/host-mode";
 import { copy } from "../../lib/copy";
 import { cn } from "../../lib/cn";
 import { isNativeWindowsApp } from "../../lib/native-bridge.js";
@@ -32,7 +33,7 @@ export function MenuBarSection() {
   const isSyncing = Boolean(settings?.isSyncing);
 
   return (
-    <SectionCard title={copy("settings.section.menubar")}>
+    <SectionCard title={PERSONAL_DASHBOARD ? copy("settings.nav.group.app") : copy("settings.section.menubar")}>
       {!isWindows ? (
         <>
           <SettingsRow
@@ -119,33 +120,37 @@ export function MenuBarSection() {
           </Button>
         }
       />
-      <SettingsRow
-        label={copy("settings.menubar.autoUpdate")}
-        hint={copy("settings.menubar.autoUpdateHint")}
-        control={
-          <ToggleSwitch
-            checked={autoUpdateEnabled}
-            onChange={() => setSetting("autoUpdateEnabled", !autoUpdateEnabled)}
-            ariaLabel={copy("settings.menubar.autoUpdate")}
+      {!PERSONAL_DASHBOARD && (
+        <>
+          <SettingsRow
+            label={copy("settings.menubar.autoUpdate")}
+            hint={copy("settings.menubar.autoUpdateHint")}
+            control={
+              <ToggleSwitch
+                checked={autoUpdateEnabled}
+                onChange={() => setSetting("autoUpdateEnabled", !autoUpdateEnabled)}
+                ariaLabel={copy("settings.menubar.autoUpdate")}
+              />
+            }
           />
-        }
-      />
-      <SettingsRow
-        label={copy("settings.menubar.updates")}
-        hint={updateStatus || undefined}
-        control={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => runAction("checkForUpdates")}
-            disabled={updateBusy}
-            className="gap-1.5"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden />
-            <span>{copy("settings.menubar.checkUpdates")}</span>
-          </Button>
-        }
-      />
+          <SettingsRow
+            label={copy("settings.menubar.updates")}
+            hint={updateStatus || undefined}
+            control={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => runAction("checkForUpdates")}
+                disabled={updateBusy}
+                className="gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden />
+                <span>{copy("settings.menubar.checkUpdates")}</span>
+              </Button>
+            }
+          />
+        </>
+      )}
     </SectionCard>
   );
 }

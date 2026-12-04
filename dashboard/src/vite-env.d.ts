@@ -3,6 +3,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_VERSION?: string;
   readonly APP_VERSION?: string;
   readonly VITE_TOKENTRACKER_HTTP_TIMEOUT_MS?: string;
+  readonly VITE_TOKENTRACKER_PERSONAL?: string;
   readonly VITE_TOKENTRACKER_MOCK?: string;
   readonly VITE_TOKENTRACKER_MOCK_NOW?: string;
   readonly VITE_TOKENTRACKER_MOCK_TODAY?: string;

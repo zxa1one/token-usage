@@ -590,12 +590,13 @@ async function cmdSync(argv, context = {}) {
   const syncDiagnostics = diagnostics && typeof diagnostics === "object" ? diagnostics : null;
   const home = context.home || os.homedir();
   const trackerDir = context.trackerDataDir || (await resolveTrackerPaths({ home })).trackerDir;
+  const personalDashboard = process.env.TOKENTRACKER_PERSONAL === "1";
   // Manual CLI sync is a one-time upload request, without changing the toggle.
   // Hooks, native publication and detached retries must honor the saved opt-in.
   const requiresCloudSyncPref = opts.auto || opts.background || opts.fromRetry || opts.fromNotify || opts.fromOpenclaw ||
     Boolean(process.env.TOKENTRACKER_LOCAL_SYNC_ATTEMPT_ID);
   let cloudResetRuntime = null;
-  const canUpload = () => !cloudUsageResetBlocksUpload(trackerDir, {
+  const canUpload = () => !personalDashboard && !cloudUsageResetBlocksUpload(trackerDir, {
     ownerId: process.env.TOKENTRACKER_CLOUD_OWNER_ID,
     baseUrl: cloudResetRuntime?.baseUrl || process.env.TOKENTRACKER_INSFORGE_BASE_URL,
     deviceId: process.env.TOKENTRACKER_CLOUD_DEVICE_ID,
@@ -655,7 +656,7 @@ async function cmdSync(argv, context = {}) {
     // token unless the local API has already minted a replacement from the
     // user's current login session and passed it through the environment.
     // Ingest is a whole-row upsert per bucket key, making replay idempotent.
-    if (config && isLegacyInsforgeBaseUrl(config.baseUrl) &&
+    if (!personalDashboard && config && isLegacyInsforgeBaseUrl(config.baseUrl) &&
         !Object.hasOwn(process.env, "TOKENTRACKER_LOCAL_SYNC_DEVICE_TOKEN")) {
       const replacementDeviceToken =
         typeof process.env.TOKENTRACKER_DEVICE_TOKEN === "string"

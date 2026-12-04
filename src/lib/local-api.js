@@ -1445,6 +1445,7 @@ function buildProxyHeaders(headers) {
 // ---------------------------------------------------------------------------
 
 function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir: isolatedTrackerDataDir = null, syncContext = null }) {
+  const personalDashboard = process.env.TOKENTRACKER_PERSONAL === "1";
   const t3QuotaSource = t3QuotaSourceConfig(process.env);
   const qp = queuePath || resolveQueuePath();
   const localUsage = createLocalUsageTransfer({ queuePath: qp, normalizeRow: normalizeQueueRow,
@@ -1747,12 +1748,14 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
   let cloudSyncPrefCache;
   let cloudSyncPrefGeneration = 0;
   function getCloudSyncPref() {
+    if (personalDashboard) return false;
     if (cloudSyncPrefCache === undefined) {
       cloudSyncPrefCache = require("./cloud-sync-prefs").readCloudSyncEnabled(trackerDataDir);
     }
     return cloudSyncPrefCache;
   }
   function setCloudSyncPref(enabled, changedAtMs = Date.now()) {
+    if (personalDashboard) return;
     // Multiple dashboard windows can deliver mirrors out of order. Keep the
     // newest saved choice; old files without an ordering marker remain valid.
     try {
@@ -1779,6 +1782,7 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
   }
 
   function getRefreshTokenForCloud() {
+    if (personalDashboard) return null;
     return getRelayCookieValue("insforge_refresh_token", { decode: true });
   }
   function setRelayRefreshToken(token) {
@@ -2285,6 +2289,11 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
 
   return async function handleLocalApi(req, res, url) {
     const p = url.pathname;
+    if (personalDashboard && (p.startsWith("/api/auth/") || p.startsWith("/api/auth-bridge/") ||
+        p === "/functions/tokentracker-cloud-session" || p === "/functions/tokentracker-cloud-usage-reset")) {
+      json(res, { code: "not_found" }, 404);
+      return true;
+    }
     if (p === "/api/deepseek-status") return relayProviderStatus("deepseek", "DeepSeek")(req, res);
     if (p === "/api/opencode-status") return relayProviderStatus("opencode", "OpenCode")(req, res);
     if (p === "/api/local-usage") {

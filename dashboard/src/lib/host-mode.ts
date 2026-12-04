@@ -1,3 +1,13 @@
+export const PERSONAL_DASHBOARD = import.meta.env.VITE_TOKENTRACKER_PERSONAL === "1";
+export const PERSONAL_NAV_PATHS = new Set(["/", "/dashboard", "/sessions", "/limits", "/widgets", "/settings"]);
+export const DASHBOARD_TOOL_PATHS = {
+  pet: "/pet-settings",
+  skills: "/skills",
+  ipCheck: "/ip-check",
+  serviceStatus: "/service-status",
+};
+export const PERSONAL_DASHBOARD_PATHS = new Set([...PERSONAL_NAV_PATHS, ...Object.values(DASHBOARD_TOOL_PATHS)]);
+
 export function isProductionHost(hostname: string): boolean {
   return hostname === "www.tokentracker.cc" || hostname === "tokentracker.cc";
 }

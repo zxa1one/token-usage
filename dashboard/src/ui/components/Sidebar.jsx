@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Menu as DropdownMenu } from "@base-ui/react/menu";
 import {
   Award,
   BarChart3,
@@ -14,6 +15,7 @@ import {
   Settings as SettingsIcon,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   X,
   Sun,
@@ -22,6 +24,8 @@ import {
   Cloud,
 } from "lucide-react";
 import { copy } from "../../lib/copy";
+import { isLocalDashboard } from "../../lib/config";
+import { DASHBOARD_TOOL_PATHS, PERSONAL_DASHBOARD, PERSONAL_NAV_PATHS } from "../../lib/host-mode";
 import { cn } from "../../lib/cn";
 import { useTheme } from "../../hooks/useTheme.js";
 import { useLocale } from "../../hooks/useLocale.js";
@@ -31,10 +35,19 @@ import { isNativeApp, isNativeEmbed, isNativeLinuxApp, isNativeWindowsApp } from
 
 const STORAGE_KEY = "tt.sidebarCollapsed";
 
+function getDashboardTools() {
+  return [
+    { id: "pet", to: DASHBOARD_TOOL_PATHS.pet, icon: PawPrint, label: copy("nav.pet") },
+    { id: "skills", to: DASHBOARD_TOOL_PATHS.skills, icon: Puzzle, label: copy("nav.skills") },
+    { id: "ip-check", to: DASHBOARD_TOOL_PATHS.ipCheck, icon: Globe, label: copy("nav.ip_check") },
+    { id: "service-status", to: DASHBOARD_TOOL_PATHS.serviceStatus, icon: Activity, label: copy("nav.service_status") },
+  ];
+}
+
 export function getNavGroups() {
   // copy() must be called at render time so locale switches apply.
   // Validator regex picks up these literal calls.
-  return [
+  const groups = [
     {
       id: "general",
       label: copy("nav.group.general"),
@@ -42,8 +55,10 @@ export function getNavGroups() {
         { id: "usage", to: "/dashboard", icon: BarChart3, label: copy("nav.usage") },
         { id: "sessions", to: "/sessions", icon: History, label: copy("nav.sessions") },
         { id: "limits", to: "/limits", icon: Gauge, label: copy("nav.limits") },
-        { id: "leaderboard", to: "/leaderboard", icon: Trophy, label: copy("nav.leaderboard") },
-        { id: "achievements", to: "/achievements", icon: Award, label: copy("nav.achievements") },
+        ...(isLocalDashboard() ? [] : [
+          { id: "leaderboard", to: "/leaderboard", icon: Trophy, label: copy("nav.leaderboard") },
+          { id: "achievements", to: "/achievements", icon: Award, label: copy("nav.achievements") },
+        ]),
       ],
     },
     {
@@ -51,10 +66,7 @@ export function getNavGroups() {
       label: copy("nav.group.tools"),
       items: [
         { id: "widgets", to: "/widgets", icon: LayoutGrid, label: copy("nav.widgets") },
-        { id: "pet", to: "/pet-settings", icon: PawPrint, label: copy("nav.pet") },
-        { id: "skills", to: "/skills", icon: Puzzle, label: copy("nav.skills") },
-        { id: "ip-check", to: "/ip-check", icon: Globe, label: copy("nav.ip_check") },
-        { id: "service-status", to: "/service-status", icon: Activity, label: copy("nav.service_status") },
+        ...getDashboardTools(),
       ],
     },
     {
@@ -66,6 +78,9 @@ export function getNavGroups() {
       ],
     },
   ];
+  if (!PERSONAL_DASHBOARD) return groups;
+  const items = groups.flatMap((group) => group.items).filter((item) => PERSONAL_NAV_PATHS.has(item.to));
+  return [{ id: "general", label: "", items }];
 }
 
 function readCollapsed() {
@@ -338,14 +353,15 @@ function SidebarBody({
 
   return (
     <>
-      {/* Keep navigation sizing beside the identity instead of mixing it with utility links. */}
       <div className={cn("tt-sidebar-header flex px-2 pt-2 pb-2", collapsed ? "flex-col items-center" : "items-center gap-1")}>
         <div className={cn("min-w-0", !collapsed && "flex-1")}>
-          <InsforgeUserHeaderControls
-            variant="sidebar"
-            collapsed={collapsed}
-            onAfterAction={onItemClick}
-          />
+          {!PERSONAL_DASHBOARD && (
+            <InsforgeUserHeaderControls
+              variant="sidebar"
+              collapsed={collapsed}
+              onAfterAction={onItemClick}
+            />
+          )}
         </div>
         {showCloseButton ? (
             <button
@@ -384,7 +400,7 @@ function SidebarBody({
       >
         {navGroups.map((group, groupIdx) => (
           <div key={group.id} className="flex flex-col">
-            <NavGroupLabel label={group.label} collapsed={collapsed} first={groupIdx === 0} />
+            {group.label && <NavGroupLabel label={group.label} collapsed={collapsed} first={groupIdx === 0} />}
             <div className="flex flex-col gap-0.5">
               {group.items
                 // Widgets is a macOS-only feature (system widget gallery); hide it in
@@ -412,7 +428,7 @@ function SidebarBody({
         )}
       >
         <ThemePill theme={theme} resolvedTheme={resolvedTheme} onSetTheme={setTheme} glassChrome={glassChrome} />
-        {!collapsed && <StarPill glassChrome={glassChrome} />}
+        {!PERSONAL_DASHBOARD && !collapsed && <StarPill glassChrome={glassChrome} />}
       </div>
     </>
   );
@@ -543,33 +559,60 @@ function MobileDrawer({ open, onClose, onDesktopBreakpointClose }) {
   );
 }
 
-/**
- * Mobile top bar — shows hamburger + brand on screens < lg.
- */
-function MobileTopBar({ open, onOpenDrawer, menuButtonRef }) {
+function MoreMenu() {
+  const { pathname } = useLocation();
   return (
-    <div className="lg:hidden flex items-center justify-between gap-2 px-3 h-14 border-b border-oai-gray-200 dark:border-oai-gray-800">
-      <IconButton
-        buttonRef={menuButtonRef}
-        title={copy("nav.menu")}
-        onClick={onOpenDrawer}
-        aria-expanded={open}
-        aria-controls="mobile-navigation-drawer"
-      >
-        <Menu className="h-5 w-5" aria-hidden />
-      </IconButton>
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-oai-gray-600 transition-colors hover:bg-oai-gray-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500 dark:text-oai-gray-300 dark:hover:bg-oai-gray-800">
+        {copy("nav.more")}
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Positioner align="end" sideOffset={6} className="z-[70]">
+          <DropdownMenu.Popup className="min-w-44 rounded-xl border border-oai-gray-200 bg-white p-1 text-oai-black shadow-lg transition-[opacity,transform] duration-150 data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 motion-reduce:transition-none dark:border-oai-gray-700 dark:bg-oai-gray-900 dark:text-oai-white">
+            {getDashboardTools().map(({ id, to, icon: Icon, label }) => (
+              <DropdownMenu.LinkItem
+                key={id}
+                render={<Link to={to} aria-current={isActive(pathname, to) ? "page" : undefined} />}
+                closeOnClick
+                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline outline-none aria-[current=page]:font-semibold data-[highlighted]:bg-oai-gray-100 dark:data-[highlighted]:bg-oai-gray-800"
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                {label}
+              </DropdownMenu.LinkItem>
+            ))}
+          </DropdownMenu.Popup>
+        </DropdownMenu.Positioner>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
+  const brand = PERSONAL_DASHBOARD ? "Token usage" : "Token Tracker";
+  return (
+    <header className={cn("grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800", !PERSONAL_DASHBOARD && "lg:hidden")}>
+      <div className="lg:hidden">
+        <IconButton
+          buttonRef={menuButtonRef}
+          title={copy("nav.menu")}
+          onClick={onOpenDrawer}
+          aria-expanded={open}
+          aria-controls="mobile-navigation-drawer"
+        >
+          <Menu className="h-5 w-5" aria-hidden />
+        </IconButton>
+      </div>
       <Link
-        to="/landing"
-        className="flex items-center gap-2 no-underline hover:opacity-80 transition-opacity"
-        aria-label="Token Tracker"
+        to={PERSONAL_DASHBOARD ? "/dashboard" : "/landing"}
+        className="col-start-2 row-start-1 flex items-center gap-2 whitespace-nowrap no-underline hover:opacity-80 transition-opacity"
+        aria-label={brand}
       >
-        <img src="/app-icon.png" alt="" width={24} height={24} className="rounded-md" />
-        <span className="text-sm font-semibold text-oai-black dark:text-oai-white">
-          Token Tracker
-        </span>
+        <img src={PERSONAL_DASHBOARD ? "/token-usage-icon.png" : "/app-icon.png"} alt="" width={24} height={24} className="rounded-md" />
+        <span className="text-sm font-semibold text-oai-black dark:text-oai-white">{brand}</span>
       </Link>
-      <div className="w-10 shrink-0" aria-hidden />
-    </div>
+      {PERSONAL_DASHBOARD && <div className="col-start-3 row-start-1 flex justify-end"><MoreMenu /></div>}
+    </header>
   );
 }
 
@@ -640,7 +683,7 @@ export function AppLayout({ children }) {
               !nativeEmbed && "shadow-sm",
             )}
           >
-            <MobileTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />
+            <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />
             <div
               ref={mainContentRef}
               id="app-main-content"

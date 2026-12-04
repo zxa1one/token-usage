@@ -29,6 +29,12 @@ const LABELS = {
   "shared.github.star": "Star",
 };
 
+const dashboardMode = vi.hoisted(() => ({ local: false }));
+
+vi.mock("../../lib/config", () => ({
+  isLocalDashboard: () => dashboardMode.local,
+}));
+
 vi.mock("../../lib/copy", () => ({
   copy: (key) => LABELS[key] || key,
 }));
@@ -72,6 +78,7 @@ function renderLayout() {
 describe("AppLayout sidebar controls", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    dashboardMode.local = false;
     desktopMatches = false;
     mediaListeners = new Set();
     window.matchMedia = vi.fn((query) => ({
@@ -84,6 +91,14 @@ describe("AppLayout sidebar controls", () => {
       removeListener: (_listener) => {},
       dispatchEvent: vi.fn(),
     }));
+  });
+
+  it("omits the leaderboard and achievements from local navigation", () => {
+    dashboardMode.local = true;
+    renderLayout();
+    expect(screen.getByRole("link", { name: "Usage" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Leaderboard" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Achievements" })).not.toBeInTheDocument();
   });
 
   it("collapses and expands the desktop sidebar and persists the preference", async () => {

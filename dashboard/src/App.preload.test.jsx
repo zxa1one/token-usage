@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 import {
   markDashboardMainContentVisible,
+  preloadDashboardPageResource,
   preloadDashboardPageResources,
   preloadLeaderboardDefaultState,
 } from "./lib/dashboard-preload.js";
@@ -37,6 +38,7 @@ const insforgeMock = vi.hoisted(() => ({
   getAccessToken: vi.fn(),
   signOut: vi.fn(),
 }));
+const dashboardMode = vi.hoisted(() => ({ local: false }));
 
 vi.mock("./lib/dashboard-preload.js", () => ({
   getLeaderboardPreloadContextKey: vi.fn((options = {}) =>
@@ -50,6 +52,7 @@ vi.mock("./lib/dashboard-preload.js", () => ({
     ].join("|"),
   ),
   markDashboardMainContentVisible: vi.fn(),
+  preloadDashboardPageResource: vi.fn(() => Promise.resolve(null)),
   preloadDashboardPageResources: vi.fn(() => Promise.resolve([])),
   preloadLeaderboardDefaultState: vi.fn(() => Promise.resolve(null)),
 }));
@@ -73,6 +76,7 @@ vi.mock("./lib/mock-mode", () => ({
 vi.mock("./lib/config", () => ({
   getBackendBaseUrl: () => "",
   getLeaderboardBaseUrl: () => "https://edge.example",
+  isLocalDashboard: () => dashboardMode.local,
 }));
 
 vi.mock("./lib/screenshot-mode", () => ({
@@ -173,6 +177,7 @@ function renderApp(initialPath = "/dashboard") {
 describe("App deferred dashboard preload", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    dashboardMode.local = false;
     insforgeMock.enabled = true;
     insforgeMock.signedIn = true;
     insforgeMock.loading = false;
@@ -220,10 +225,9 @@ describe("App deferred dashboard preload", () => {
     });
   });
 
-  it("uses local dashboard access for leaderboard state preload eligibility", async () => {
+  it("preloads only limits on the local dashboard, even with a cloud account", async () => {
     const user = userEvent.setup();
-    insforgeMock.signedIn = false;
-    insforgeMock.user = null;
+    dashboardMode.local = true;
 
     renderApp("/dashboard");
 
@@ -231,22 +235,24 @@ describe("App deferred dashboard preload", () => {
     await user.click(screen.getByRole("button", { name: TEXT.reveal }));
 
     await waitFor(() => {
-      expect(preloadDashboardPageResources).toHaveBeenCalledTimes(1);
-      expect(preloadLeaderboardDefaultState).toHaveBeenCalledWith({
-        accessMode: "local",
-        baseUrl: "https://edge.example",
-        mockEnabled: false,
-        signedIn: true,
-        authLoading: false,
-        userId: null,
-      });
+      expect(preloadDashboardPageResource).toHaveBeenCalledTimes(1);
+      expect(preloadDashboardPageResource).toHaveBeenCalledWith("limits");
+      expect(preloadDashboardPageResources).not.toHaveBeenCalled();
+      expect(preloadLeaderboardDefaultState).not.toHaveBeenCalled();
     });
   });
 
+  it.each(["/leaderboard", "/achievements", "/u/user-1"])(
+    "returns local visits to %s to the usage dashboard",
+    async (path) => {
+      dashboardMode.local = true;
+      renderApp(path);
+      expect(await screen.findByText(TEXT.dashboard)).toBeInTheDocument();
+    },
+  );
+
   it("preloads again when the leaderboard auth context changes", async () => {
     const user = userEvent.setup();
-    insforgeMock.signedIn = false;
-    insforgeMock.user = null;
     const view = renderApp("/dashboard");
 
     expect(await screen.findByText(TEXT.dashboard)).toBeInTheDocument();
@@ -255,16 +261,15 @@ describe("App deferred dashboard preload", () => {
     await waitFor(() => {
       expect(preloadLeaderboardDefaultState).toHaveBeenCalledTimes(1);
       expect(preloadLeaderboardDefaultState).toHaveBeenLastCalledWith({
-        accessMode: "local",
+        accessMode: "cloud",
         baseUrl: "https://edge.example",
         mockEnabled: false,
         signedIn: true,
         authLoading: false,
-        userId: null,
+        userId: "user-1",
       });
     });
 
-    insforgeMock.signedIn = true;
     insforgeMock.user = { id: "user-cloud" };
     view.rerender(
       <MemoryRouter initialEntries={["/dashboard"]}>

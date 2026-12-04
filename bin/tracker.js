@@ -2,6 +2,12 @@
 /* eslint-disable no-console */
 
 process.env.TOKENTRACKER_SESSION_MIGRATION ??= '1';
+const { existsSync } = require('node:fs');
+const path = require('node:path');
+if (existsSync(path.join(__dirname, '../dashboard/dist/.personal-dashboard'))) {
+  process.env.TOKENTRACKER_PERSONAL = '1';
+  process.env.TOKENTRACKER_NO_TELEMETRY = '1';
+}
 
 const { run } = require('../src/cli');
 const { stripDebugFlag } = require('../src/lib/debug-flags');

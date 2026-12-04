@@ -9,6 +9,7 @@ import { TokenFormatProvider } from "./ui/foundation/TokenFormatProvider.jsx";
 import App from "./App.jsx";
 import { initAnalytics } from "./lib/analytics.js";
 import { initSentry } from "./lib/sentry.js";
+import { PERSONAL_DASHBOARD } from "./lib/host-mode";
 import { DashboardRouteError } from "./components/DashboardRouteError.jsx";
 import "@fontsource/geist-mono/400.css";
 import "@fontsource/geist-mono/500.css";
@@ -16,8 +17,10 @@ import "@fontsource/geist-mono/700.css";
 import "@fontsource/geist-mono/900.css";
 import "./styles.css";
 
-initSentry();
-initAnalytics();
+if (!PERSONAL_DASHBOARD) {
+  initSentry();
+  initAnalytics();
+}
 
 // Use createElement so two adjacent JSX tags do not trip the rawText hardcode
 // scanner (/> ... < between siblings looks like JSX text).
@@ -35,9 +38,13 @@ createRoot(document.getElementById("root")).render(
       <TokenFormatProvider>
         <CurrencyProvider>
           <InsforgeAuthProvider>
-            <AccountViewProvider>
+            {PERSONAL_DASHBOARD ? (
               <RouterProvider router={router} />
-            </AccountViewProvider>
+            ) : (
+              <AccountViewProvider>
+                <RouterProvider router={router} />
+              </AccountViewProvider>
+            )}
           </InsforgeAuthProvider>
         </CurrencyProvider>
       </TokenFormatProvider>

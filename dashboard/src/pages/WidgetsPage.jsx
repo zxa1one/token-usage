@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Download, Monitor } from "lucide-react";
 import { copy } from "../lib/copy";
 import { cn } from "../lib/cn";
+import { PERSONAL_DASHBOARD } from "../lib/host-mode";
 import { Select } from "../ui/components";
 import { isNativeEmbed, nativeAction } from "../lib/native-bridge.js";
 import { useNativeSettings } from "../hooks/use-native-settings.js";
@@ -582,6 +583,8 @@ function HeaderCta() {
       </button>
     );
   }
+
+  if (PERSONAL_DASHBOARD) return null;
 
   if (platform === "mac-web") {
     return (

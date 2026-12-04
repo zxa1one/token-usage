@@ -1,0 +1,66 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ "$#" -ne 2 ]; then
+  printf 'Usage: %s <original TokenTracker.app> <new Token usage.app>\n' "$0" >&2
+  exit 2
+fi
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+original=$1
+output=$2
+assets="$repo/dashboard/dist"
+original_node="$original/Contents/Resources/EmbeddedServer/node"
+original_plist="$original/Contents/Info.plist"
+if [ ! -x "$original_node" ] || [ ! -f "$original_plist" ]; then
+  printf 'The base app must be an upstream macOS TokenTracker bundle with its embedded runtime.\n' >&2
+  exit 1
+fi
+if [ ! -f "$assets/.personal-dashboard" ]; then
+  printf 'Build the dashboard with VITE_TOKENTRACKER_PERSONAL=1 first.\n' >&2
+  exit 1
+fi
+if [ -e "$output" ]; then
+  printf 'Choose a new output path. The existing app will not be overwritten.\n' >&2
+  exit 1
+fi
+
+expected_version=$("$original_node" -p 'require(process.argv[1]).version' "$repo/package.json")
+actual_version=$(plutil -extract CFBundleShortVersionString raw "$original_plist")
+if [ "$actual_version" != "$expected_version" ]; then
+  printf 'Expected upstream TokenTracker %s, found %s.\n' "$expected_version" "$actual_version" >&2
+  exit 1
+fi
+
+stage=$(mktemp -d "$(dirname "$output")/.token-usage.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/Token usage.app"
+ditto "$original" "$app"
+resources="$app/Contents/Resources"
+embedded="$resources/EmbeddedServer/tokentracker"
+mv "$embedded/dashboard/dist" "$stage/original-dashboard"
+ditto "$assets" "$embedded/dashboard/dist"
+find "$embedded/dashboard/dist" -maxdepth 1 -type f -name '*.html' ! -name 'index.html' -delete
+for source in bin/tracker.js src/commands/serve.js src/commands/sync.js src/lib/local-api.js; do
+  cp -p "$repo/$source" "$embedded/$source"
+done
+
+iconset="$stage/TokenUsage.iconset"
+icon="$repo/dashboard/public/token-usage-icon.png"
+mkdir "$iconset"
+for size in 16 32 128 256 512; do
+  pixels=$((size * 2))
+  sips -z "$size" "$size" "$icon" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+  sips -z "$pixels" "$pixels" "$icon" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$iconset" -o "$resources/TokenUsage.icns"
+
+plist="$app/Contents/Info.plist"
+plutil -replace CFBundleDisplayName -string 'Token usage' "$plist"
+plutil -replace CFBundleName -string 'Token usage' "$plist"
+# Resolve the personal ICNS instead of the upstream app icon in Assets.car.
+plutil -remove CFBundleIconName "$plist"
+plutil -replace CFBundleIconFile -string 'TokenUsage.icns' "$plist"
+codesign --force --sign - --preserve-metadata=identifier,entitlements,requirements,flags "$app"
+codesign --verify --deep --strict "$app"
+mv "$app" "$output"
