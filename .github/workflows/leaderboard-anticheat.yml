@@ -29,11 +29,9 @@ jobs:
           REFRESH_SECRET: ${{ secrets.LEADERBOARD_REFRESH_SECRET }}
         run: |
           set -euo pipefail
-          if [[ -z "${REFRESH_SECRET:-}" ]]; then
-            echo "::error::LEADERBOARD_REFRESH_SECRET is not configured"
-            exit 1
-          fi
-
+          # The refresh secret is only needed for the reconcile POST. The hourly
+          # health verification and durable-state read-back stay public, so a
+          # missing secret must not fail the scan unless a reconcile is due.
           request_json() {
             local stage="$1"
             local method="$2"
@@ -108,6 +106,10 @@ jobs:
 
           reconciled_rows=0
           if [[ "$needs_response" == "true" ]]; then
+            if [[ -z "${REFRESH_SECRET:-}" ]]; then
+              echo "::error::LEADERBOARD_REFRESH_SECRET is not configured but a snapshot reconcile is required"
+              exit 1
+            fi
             reconcile_payload=$(jq -cn --arg changed "$queue_changed_at" \
               '{anti_cheat_reconcile_at: $changed}')
             if reconciled=$(request_json "reconcile-exclusions" POST "$API" "$reconcile_payload"); then
