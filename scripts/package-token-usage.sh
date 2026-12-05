@@ -53,7 +53,7 @@ done
 
 iconset="$stage/TokenUsage.iconset"
 icon="$repo/dashboard/public/token-usage-icon.png"
-cp "$icon" "$resources/TokenUsageIcon.png"
+cp "$repo/assets/token-usage-tray-icon.png" "$resources/TokenUsageIcon.png"
 mkdir "$iconset"
 for size in 16 32 128 256 512; do
   pixels=$((size * 2))

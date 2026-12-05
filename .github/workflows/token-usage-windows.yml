@@ -37,40 +37,44 @@ jobs:
           powershell -ExecutionPolicy Bypass -File TokenTrackerWin/scripts/bundle-node.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Adapt the personal dinosaur icon for Windows
+      - name: Build personal Windows app and tray icons
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
-          $icon = "TokenTrackerWin/assets/trayicon.ico"
-          $source = [Drawing.Image]::FromFile((Resolve-Path "dashboard/public/token-usage-icon.png"))
-          $frames = @()
-          foreach ($size in @(16,24,32,48,64,128,256)) {
-            $bitmap = [Drawing.Bitmap]::new($size, $size)
-            $graphics = [Drawing.Graphics]::FromImage($bitmap)
-            $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
-            $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
-            $graphics.DrawImage($source, 0, 0, $size, $size)
-            $buffer = [IO.MemoryStream]::new()
-            $bitmap.Save($buffer, [Drawing.Imaging.ImageFormat]::Png)
-            $frames += @{ size = $size; bytes = $buffer.ToArray() }
-            $buffer.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
+          function Write-PersonalIcon([string]$sourcePath, [string]$iconPath) {
+            $source = [Drawing.Image]::FromFile((Resolve-Path $sourcePath))
+            $frames = @()
+            foreach ($size in @(16,24,32,48,64,128,256)) {
+              $bitmap = [Drawing.Bitmap]::new($size, $size)
+              $graphics = [Drawing.Graphics]::FromImage($bitmap)
+              $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+              $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
+              $graphics.DrawImage($source, 0, 0, $size, $size)
+              $buffer = [IO.MemoryStream]::new()
+              $bitmap.Save($buffer, [Drawing.Imaging.ImageFormat]::Png)
+              $frames += @{ size = $size; bytes = $buffer.ToArray() }
+              $buffer.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
+            }
+            $source.Dispose()
+            $writer = [IO.BinaryWriter]::new([IO.File]::Create((Resolve-Path $iconPath)))
+            $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$frames.Count)
+            $offset = 6 + 16 * $frames.Count
+            foreach ($frame in $frames) {
+              $sizeByte = [byte]($frame.size % 256)
+              $writer.Write($sizeByte); $writer.Write($sizeByte)
+              $writer.Write([byte]0); $writer.Write([byte]0)
+              $writer.Write([uint16]1); $writer.Write([uint16]32)
+              $writer.Write([uint32]($frame.bytes.Length)); $writer.Write([uint32]$offset)
+              $offset += $frame.bytes.Length
+            }
+            foreach ($frame in $frames) { $writer.Write([byte[]]$frame.bytes) }
+            $writer.Dispose()
           }
-          $source.Dispose()
-          $writer = [IO.BinaryWriter]::new([IO.File]::Create((Resolve-Path $icon)))
-          $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$frames.Count)
-          $offset = 6 + 16 * $frames.Count
-          foreach ($frame in $frames) {
-            $sizeByte = [byte]($frame.size % 256)
-            $writer.Write($sizeByte); $writer.Write($sizeByte)
-            $writer.Write([byte]0); $writer.Write([byte]0)
-            $writer.Write([uint16]1); $writer.Write([uint16]32)
-            $writer.Write([uint32]($frame.bytes.Length)); $writer.Write([uint32]$offset)
-            $offset += $frame.bytes.Length
-          }
-          foreach ($frame in $frames) { $writer.Write([byte[]]$frame.bytes) }
-          $writer.Dispose()
-          Copy-Item $icon TokenTrackerWin/assets/tray-mascot-onDark.ico -Force
-          Copy-Item $icon TokenTrackerWin/assets/tray-mascot-onLight.ico -Force
+
+          $iconDir = "TokenTrackerWin/assets"
+          Write-PersonalIcon "dashboard/public/token-usage-icon.png" "$iconDir/trayicon.ico"
+          Write-PersonalIcon "assets/token-usage-tray-icon.png" "$iconDir/tray-mascot-onDark.ico"
+          Copy-Item "$iconDir/tray-mascot-onDark.ico" "$iconDir/tray-mascot-onLight.ico" -Force
 
       - name: Test Windows host and build self-contained executable
         shell: pwsh

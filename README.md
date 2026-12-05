@@ -1,10 +1,14 @@
 # Token usage
 
+<img src="dashboard/public/token-usage-icon.png" alt="Token usage 红色像素恐龙图标" width="112" />
+
 Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/TokenTracker/releases/tag/v1.5.41) 修改的个人版，用来在本机查看 AI 工具的 Token 用量、会话和限额。支持 48 款 AI 编码工具，详见[支持的工具](README.zh-CN.md)。
 
-相比原版，这个版本简化了界面，改用横向导航和像素恐龙图标，默认关闭云同步与使用统计上报。
+相比原版，这个版本简化了界面，改用横向导航和红色像素恐龙图标，默认关闭云同步与使用统计上报。
 
-[下载 macOS 版](https://github.com/zxa1one/token-usage/releases/latest) · [下载 Windows x64 版](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.9)
+**当前版本 v1.5.41-personal.10** 已更新应用内和桌面应用图标。
+
+[macOS 通用版与 Windows x64 下载](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.10) · [查看更新记录](https://github.com/zxa1one/token-usage/releases)
 
 ### macOS 安装
 
