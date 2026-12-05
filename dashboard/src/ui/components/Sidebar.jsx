@@ -599,7 +599,7 @@ function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
           to="/dashboard"
           className="inline-flex items-center gap-3 whitespace-nowrap rounded-sm text-[26px] font-semibold leading-none text-oai-black no-underline transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500 dark:text-oai-white"
         >
-          <img src="/token-usage-dinosaur.svg" alt="" width={46} height={44} />
+          <img src="/token-usage-icon.png" alt="" width={46} height={44} className="object-contain" />
           <span>{"Token usage"}</span>
         </Link>
       </header>

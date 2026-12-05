@@ -6,7 +6,7 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 相比原版，这个版本简化了界面，改用横向导航和红色像素恐龙图标，默认关闭云同步与使用统计上报。
 
-**当前版本 v1.5.41-personal.10** 已更新应用内和桌面应用图标。
+**当前版本 v1.5.41-personal.10** 统一使用白底红色像素恐龙作为应用内图标与桌面应用图标。
 
 [macOS 通用版与 Windows x64 下载](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.10) · [查看更新记录](https://github.com/zxa1one/token-usage/releases)
 
