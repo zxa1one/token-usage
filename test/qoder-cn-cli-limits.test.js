@@ -7992,33 +7992,51 @@ test("numeric desktop orgId matches a string disk organization id (#1200)", asyn
   assert.equal(result.primary_window?.limit_credits, 42000);
 });
 
-test("a stalled Qoder credential read does not block getUsageLimits for the provider budget (#1200)", async (t) => {
+test("a stalled Qoder credential read does not block getUsageLimits for the provider budget (#1200)", { timeout: 5_000 }, async (t) => {
   const home = fixtureHome(t, { access_token: "slow-token" }, ".qoder");
   resetUsageLimitsCache();
-  t.after(() => resetUsageLimitsCache());
-  const fsp = require("node:fs/promises");
-  const orig = fsp.readFile;
-  fsp.readFile = async function (...args) {
-    const file = String(args[0]);
-    if (file.includes(`${path.sep}.qoder${path.sep}.auth${path.sep}user`)) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    return orig.apply(this, args);
-  };
-  t.after(() => { fsp.readFile = orig; });
-  const hidden = USAGE_LIMITS_PROVIDER_IDS.filter((id) => id !== "qoder");
-  const started = Date.now();
-  await getUsageLimits({
-    home, platform: "linux", env: {},
-    providerTimeoutMs: 50,
-    hiddenProviders: hidden,
-    securityRunner() { return { status: 1, stdout: "" }; },
-    commandRunner() { return { status: 1, stdout: "" }; },
-    rpcRequest: unavailableRpc,
-    fetchImpl: async () => { throw new Error("offline"); },
+  t.after(() => resetUsageLimitsCache({ invalidateInFlight: true }));
+
+  const authFile = path.join(home, ".qoder", ".auth", "user");
+  let markSelectionRead;
+  const selectionRead = new Promise((resolve) => { markSelectionRead = resolve; });
+  let markProviderRead;
+  const providerRead = new Promise((resolve) => { markProviderRead = resolve; });
+  let resumeReads;
+  const readGate = new Promise((resolve) => { resumeReads = resolve; });
+  t.after(resumeReads);
+  let reads = 0;
+  const readFile = fs.promises.readFile;
+  t.mock.method(fs.promises, "readFile", async function (...args) {
+    if (args[0] !== authFile) return readFile.apply(this, args);
+    if (++reads === 1) markSelectionRead();
+    else markProviderRead();
+    await readGate;
+    throw new Error("fixture credential read was interrupted");
   });
-  const elapsed = Date.now() - started;
-  assert.ok(elapsed < 180, `expected getUsageLimits to finish within the provider budget, took ${elapsed}ms`);
+
+  const hidden = USAGE_LIMITS_PROVIDER_IDS.filter((id) => id !== "qoder");
+  const providerTimeoutMs = 50;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const pending = getUsageLimits({
+      home, platform: "linux", env: {},
+      providerTimeoutMs,
+      hiddenProviders: hidden,
+      securityRunner() { return { status: 1, stdout: "" }; },
+      commandRunner() { return { status: 1, stdout: "" }; },
+      rpcRequest: unavailableRpc,
+      fetchImpl: async () => { throw new Error("offline"); },
+    });
+    await selectionRead;
+    t.mock.timers.tick(providerTimeoutMs);
+    await providerRead;
+    t.mock.timers.tick(providerTimeoutMs);
+    assert.match((await pending).qoder?.error, /timed out/);
+  } finally {
+    t.mock.timers.reset();
+    resumeReads();
+  }
 });
 
 test("a PAT switch does not recover the previous PAT quota from main.log (#1200)", async (t) => {
@@ -14643,6 +14661,7 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
   const common = {
     platform: "linux",
     hiddenProviders: hidden,
+    providerTimeoutMs: 1_000,
     securityRunner() { return { status: 1, stdout: "" }; },
     commandRunner() { return { status: 1, stdout: "" }; },
     rpcRequest: unavailableRpc,
@@ -14892,6 +14911,7 @@ test("an older getUsageLimits poll does not overwrite a later resolved account (
   const common = {
     platform: "linux",
     hiddenProviders: hidden,
+    providerTimeoutMs: 1_000,
     securityRunner() { return { status: 1, stdout: "" }; },
     commandRunner() { return { status: 1, stdout: "" }; },
     rpcRequest: unavailableRpc,
@@ -29486,14 +29506,18 @@ test("a mid-poll Claude reset does not receive a full cache TTL (#1200)", async 
 });
 
 test("a cache hit that waited on a lock does not return an Ultimate after reset (#1200)", async (t) => {
-  const { Worker } = require("node:worker_threads");
   const home = fixtureHome(t, {
     access_token: "token-a", organization_id: "org-a", id: "user-a",
   }, ".qoder");
   resetUsageLimitsCache({ invalidateInFlight: true });
   t.after(() => resetUsageLimitsCache({ invalidateInFlight: true }));
-  const nowMs = Date.now();
-  const resetMs = nowMs + 1500;
+  const realNow = Date.now;
+  const nowMs = realNow();
+  const resetMs = nowMs + 10;
+  let resetReachedAt;
+  t.mock.method(Date, "now", () => resetReachedAt === undefined
+    ? nowMs
+    : resetMs + realNow() - resetReachedAt);
   const resetAt = new Date(resetMs).toISOString();
   writeQoderActivityCache({
     used_percent: 20, reset_at: resetAt,
@@ -29507,6 +29531,7 @@ test("a cache hit that waited on a lock does not return an Ultimate after reset 
   const providers = {
     home, platform: "darwin",
     hiddenProviders: hidden,
+    providerTimeoutMs: 1_000,
     securityRunner() { return { status: 1, stdout: "" }; },
     commandRunner() { return { status: 1, stdout: "" }; },
     rpcRequest: unavailableRpc,
@@ -29534,28 +29559,19 @@ test("a cache hit that waited on a lock does not return an Ultimate after reset 
   const fetchesAfterFirst = usageFetches;
   assert.ok(fetchesAfterFirst > 0, "first call should hit the usage API");
   const limitsPath = path.join(home, ".tokentracker", "tracker", "qoder-usage-limits-cache.json");
-  const qoderLimitsPath = require.resolve("../src/lib/qoder-limits");
-  // Start the worker and acquire the lock before entering the reset timing
-  // window so a slow owner lookup cannot miss the second poll.
-  const worker = new Worker(`
-    const { parentPort, workerData } = require("node:worker_threads");
-    const { withQoderCacheLock } = require(workerData.qoderLimitsPath);
-    withQoderCacheLock(workerData.limitsPath, () => {
-      parentPort.postMessage("held");
-      while (Date.now() < workerData.holdUntilMs) { /* hold lock past reset */ }
-    });
-    parentPort.postMessage("released");
-  `, { eval: true, workerData: { limitsPath, qoderLimitsPath, holdUntilMs: resetMs + 250 } });
-  t.after(() => worker.terminate());
-  await new Promise((resolve, reject) => {
-    worker.once("message", (msg) => { if (msg === "held") resolve(); else reject(new Error(String(msg))); });
-    worker.once("error", reject);
+  const linkSync = fs.linkSync;
+  // Hold time before reset until the cache hit first contends for the lock.
+  // Then let real time advance from the reset so the lock retry can finish.
+  t.mock.method(fs, "linkSync", (source, target) => {
+    if (target === `${limitsPath}.lock` && resetReachedAt === undefined) {
+      assert.ok(Date.now() < resetMs, "the cache hit must begin before reset");
+      resetReachedAt = realNow();
+      throw Object.assign(new Error("fixture lock is busy"), { code: "EEXIST" });
+    }
+    return linkSync(source, target);
   });
-  const waitFor = resetMs - Date.now() - 80;
-  if (waitFor > 0) await new Promise((resolve) => setTimeout(resolve, waitFor));
-  const enteredAt = Date.now();
-  assert.ok(enteredAt < resetMs, `second call must enter the cache-hit path before reset: ${enteredAt} >= ${resetMs}`);
   const second = await getUsageLimits({ ...providers, env: {} });
+  assert.notEqual(resetReachedAt, undefined, "the cache hit must encounter lock contention");
   assert.ok(Date.now() >= resetMs, "second call must return after reset");
   assert.equal(usageFetches, fetchesAfterFirst, "second call must be a cache hit, not a refetch");
   assert.notEqual(second.qoder?.secondary_window?.remaining_credits, 40);
