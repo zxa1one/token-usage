@@ -135,7 +135,8 @@ test("Windows hook repair does not treat a notify command with trailing actions 
 
 test("Windows hooks launch a spaced bundled Node when node is not on PATH", { skip: process.platform !== "win32" }, async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "tt Jane Doe hook-"));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  // Windows can keep the copied executable locked briefly after PowerShell exits.
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 75 }));
   const embedDir = path.join(dir, "TokenTracker", "EmbeddedServer");
   await fs.mkdir(embedDir, { recursive: true });
   const bundled = path.join(embedDir, "node.exe");

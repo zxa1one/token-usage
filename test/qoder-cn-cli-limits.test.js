@@ -14727,44 +14727,58 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
   writeEncryptedUser(homeTimeout, { id: "user-b", access_token: "disk-b" });
   let releaseBIdentity;
   const gateBIdentity = new Promise((resolve) => { releaseBIdentity = resolve; });
-  let bIdentityReads = 0;
-  let bFetchStarted = false;
+  let markBFetchStarted;
+  const bFetchStarted = new Promise((resolve) => { markBFetchStarted = resolve; });
   let releaseBFetch;
   const gateBFetch = new Promise((resolve) => { releaseBFetch = resolve; });
   const origAsyncTimeout = fs.promises.readFile;
-  fs.promises.readFile = async function (...args) {
-    if (String(args[0]).includes(`${path.sep}.qoder${path.sep}.auth${path.sep}user`)) {
-      bIdentityReads += 1;
-      if (bIdentityReads === 1) {
-        await gateBIdentity;
-      }
+  const authFile = path.join(homeTimeout, ".qoder", ".auth", "user");
+  let bIdentityReads = 0;
+  const readMock = t.mock.method(fs.promises, "readFile", async function (...args) {
+    if (args[0] === authFile && ++bIdentityReads === 1) {
+      await gateBIdentity;
     }
     return origAsyncTimeout.apply(this, args);
-  };
-  const pendingB = getUsageLimits({
-    ...common, home: homeTimeout, env: {},
-    providerTimeoutMs: 30,
-    fetchImpl: async () => {
-      bFetchStarted = true;
-      await gateBFetch;
-      return response({
-        displayMode: "qoder",
-        qoderUsage: { userType: "personal_pro", userId: "user-b", userQuota: { total: 700, used: 0, remaining: 700, unit: "credits" } },
+  });
+  const providerTimeoutMs = 10_000;
+  let pendingB;
+  try {
+    // Expire the aggregate identity lookup without spending the provider's
+    // own deadline on asynchronous credential I/O and test coordination.
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      pendingB = getUsageLimits({
+        ...common, home: homeTimeout, env: {},
+        providerTimeoutMs,
+        fetchImpl: async () => {
+          markBFetchStarted(true);
+          await gateBFetch;
+          return response({
+            displayMode: "qoder",
+            qoderUsage: { userType: "personal_pro", userId: "user-b", userQuota: { total: 700, used: 0, remaining: 700, unit: "credits" } },
+          });
+        },
       });
-    },
-  });
-  assert.equal(await waitUntil(() => bFetchStarted), true);
-  writeEncryptedUser(homeTimeout, { id: "user-a", access_token: "disk-a" });
-  const cacheHitA = await getUsageLimits({
-    ...common, home: homeTimeout, env: {},
-    cliLimitsRequest: async () => { throw new Error("offline"); },
-    fetchImpl: async () => { throw new Error("offline"); },
-  });
-  assert.equal(cacheHitA.qoder?.primary_window?.limit_credits, 100);
-  releaseBFetch();
-  releaseBIdentity();
-  await pendingB;
-  fs.promises.readFile = origAsyncTimeout;
+      t.mock.timers.tick(providerTimeoutMs);
+    } finally {
+      t.mock.timers.reset();
+    }
+
+    const started = await Promise.race([bFetchStarted, pendingB.then(() => false)]);
+    assert.equal(started, true, "B must enter the provider fetch after the identity lookup times out");
+    writeEncryptedUser(homeTimeout, { id: "user-a", access_token: "disk-a" });
+    const cacheHitA = await getUsageLimits({
+      ...common, home: homeTimeout, env: {},
+      cliLimitsRequest: async () => { throw new Error("offline"); },
+      fetchImpl: async () => { throw new Error("offline"); },
+    });
+    assert.equal(cacheHitA.qoder?.primary_window?.limit_credits, 100);
+  } finally {
+    releaseBFetch();
+    releaseBIdentity();
+    readMock.mock.restore();
+    await pendingB;
+  }
   resetUsageLimitsCache();
   const laterTimeout = await getUsageLimits({
     ...common, home: homeTimeout, env: {},
