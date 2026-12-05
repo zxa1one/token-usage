@@ -14598,7 +14598,7 @@ test("PAT cache eligibility uses the leftover disk org recorded at write time (#
   assert.equal(offline.primary_window?.limit_credits, 100);
 });
 
-test("overlapping getUsageLimits polls keep the latest selected account on disk (#1200)", async (t) => {
+test("overlapping getUsageLimits polls keep the latest selected account on disk (#1200)", { timeout: 20_000 }, async (t) => {
   const hidden = USAGE_LIMITS_PROVIDER_IDS.filter((id) => id !== "qoder");
   const common = {
     platform: "linux",
@@ -14725,6 +14725,8 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
     }),
   });
   writeEncryptedUser(homeTimeout, { id: "user-b", access_token: "disk-b" });
+  let markBIdentityStarted;
+  const bIdentityStarted = new Promise((resolve) => { markBIdentityStarted = resolve; });
   let releaseBIdentity;
   const gateBIdentity = new Promise((resolve) => { releaseBIdentity = resolve; });
   let markBFetchStarted;
@@ -14736,6 +14738,7 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
   let bIdentityReads = 0;
   const readMock = t.mock.method(fs.promises, "readFile", async function (...args) {
     if (args[0] === authFile && ++bIdentityReads === 1) {
+      markBIdentityStarted();
       await gateBIdentity;
     }
     return origAsyncTimeout.apply(this, args);
@@ -14759,6 +14762,7 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
           });
         },
       });
+      await bIdentityStarted;
       t.mock.timers.tick(providerTimeoutMs);
     } finally {
       t.mock.timers.reset();
