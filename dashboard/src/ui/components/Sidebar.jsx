@@ -594,12 +594,12 @@ function PersonalTopNavigation({ pathname }) {
 function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
   if (PERSONAL_DASHBOARD) {
     return (
-      <header className="flex min-h-[62px] shrink-0 items-center px-5 py-2">
+      <header className="flex min-h-[72px] shrink-0 items-center px-5 py-2">
         <Link
           to="/dashboard"
           className="inline-flex items-center gap-3 whitespace-nowrap rounded-sm text-[26px] font-semibold leading-none text-oai-black no-underline transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500 dark:text-oai-white"
         >
-          <img src="/token-usage-icon.png" alt="" width={46} height={44} className="object-contain" />
+          <img src="/token-usage-mark.png" alt="" width={56} height={56} className="size-14 shrink-0 object-contain" />
           <span>{"Token usage"}</span>
         </Link>
       </header>

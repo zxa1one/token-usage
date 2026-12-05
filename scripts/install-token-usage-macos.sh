@@ -98,6 +98,11 @@ if ! mv "$stage/Token usage.app" "$target"; then
   if [ -e "$stage/previous.app" ]; then mv "$stage/previous.app" "$target"; fi
   exit 1
 fi
+# Refresh this app's Launch Services entry so the Dock loads the new icon.
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+if touch "$target" && [ -x "$lsregister" ]; then
+  "$lsregister" -f "$target" || true
+fi
 if ! open -a "$target"; then
   mv "$target" "$stage/failed.app"
   if [ -e "$stage/previous.app" ]; then mv "$stage/previous.app" "$target"; fi
