@@ -14598,6 +14598,46 @@ test("PAT cache eligibility uses the leftover disk org recorded at write time (#
   assert.equal(offline.primary_window?.limit_credits, 100);
 });
 
+async function startQoderPollWithStalledIdentity(t, options) {
+  const authFile = path.join(options.home, ".qoder", ".auth", "user");
+  const readFile = fs.promises.readFile;
+  let markIdentityStarted;
+  const identityStarted = new Promise((resolve) => { markIdentityStarted = resolve; });
+  let resumeIdentity;
+  const identityGate = new Promise((resolve) => { resumeIdentity = resolve; });
+  t.after(resumeIdentity);
+  let held = false;
+  const readMock = t.mock.method(fs.promises, "readFile", async function (...args) {
+    if (args[0] === authFile && !held) {
+      held = true;
+      markIdentityStarted();
+      await identityGate;
+    }
+    return readFile.apply(this, args);
+  });
+
+  // Expire only aggregate selection. The provider's own clock starts after
+  // the timer mock is reset, leaving real time for credential I/O.
+  const providerTimeoutMs = 10_000;
+  let pending;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    pending = getUsageLimits({ ...options, providerTimeoutMs });
+    await identityStarted;
+    t.mock.timers.tick(providerTimeoutMs);
+  } finally {
+    t.mock.timers.reset();
+  }
+
+  return {
+    pending,
+    releaseIdentity() {
+      readMock.mock.restore();
+      resumeIdentity();
+    },
+  };
+}
+
 test("overlapping getUsageLimits polls keep the latest selected account on disk (#1200)", { timeout: 20_000 }, async (t) => {
   const hidden = USAGE_LIMITS_PROVIDER_IDS.filter((id) => id !== "qoder");
   const common = {
@@ -14725,50 +14765,23 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
     }),
   });
   writeEncryptedUser(homeTimeout, { id: "user-b", access_token: "disk-b" });
-  let markBIdentityStarted;
-  const bIdentityStarted = new Promise((resolve) => { markBIdentityStarted = resolve; });
-  let releaseBIdentity;
-  const gateBIdentity = new Promise((resolve) => { releaseBIdentity = resolve; });
   let markBFetchStarted;
   const bFetchStarted = new Promise((resolve) => { markBFetchStarted = resolve; });
   let releaseBFetch;
   const gateBFetch = new Promise((resolve) => { releaseBFetch = resolve; });
-  const origAsyncTimeout = fs.promises.readFile;
-  const authFile = path.join(homeTimeout, ".qoder", ".auth", "user");
-  let bIdentityReads = 0;
-  const readMock = t.mock.method(fs.promises, "readFile", async function (...args) {
-    if (args[0] === authFile && ++bIdentityReads === 1) {
-      markBIdentityStarted();
-      await gateBIdentity;
-    }
-    return origAsyncTimeout.apply(this, args);
-  });
-  const providerTimeoutMs = 10_000;
-  let pendingB;
-  try {
-    // Expire the aggregate identity lookup without spending the provider's
-    // own deadline on asynchronous credential I/O and test coordination.
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    try {
-      pendingB = getUsageLimits({
-        ...common, home: homeTimeout, env: {},
-        providerTimeoutMs,
-        fetchImpl: async () => {
-          markBFetchStarted(true);
-          await gateBFetch;
-          return response({
-            displayMode: "qoder",
-            qoderUsage: { userType: "personal_pro", userId: "user-b", userQuota: { total: 700, used: 0, remaining: 700, unit: "credits" } },
-          });
-        },
+  const b = await startQoderPollWithStalledIdentity(t, {
+    ...common, home: homeTimeout, env: {},
+    fetchImpl: async () => {
+      markBFetchStarted(true);
+      await gateBFetch;
+      return response({
+        displayMode: "qoder",
+        qoderUsage: { userType: "personal_pro", userId: "user-b", userQuota: { total: 700, used: 0, remaining: 700, unit: "credits" } },
       });
-      await bIdentityStarted;
-      t.mock.timers.tick(providerTimeoutMs);
-    } finally {
-      t.mock.timers.reset();
-    }
-
-    const started = await Promise.race([bFetchStarted, pendingB.then(() => false)]);
+    },
+  });
+  try {
+    const started = await Promise.race([bFetchStarted, b.pending.then(() => false)]);
     assert.equal(started, true, "B must enter the provider fetch after the identity lookup times out");
     writeEncryptedUser(homeTimeout, { id: "user-a", access_token: "disk-a" });
     const cacheHitA = await getUsageLimits({
@@ -14779,9 +14792,8 @@ test("overlapping getUsageLimits polls keep the latest selected account on disk 
     assert.equal(cacheHitA.qoder?.primary_window?.limit_credits, 100);
   } finally {
     releaseBFetch();
-    releaseBIdentity();
-    readMock.mock.restore();
-    await pendingB;
+    b.releaseIdentity();
+    await b.pending;
   }
   resetUsageLimitsCache();
   const laterTimeout = await getUsageLimits({
@@ -14872,7 +14884,7 @@ test("an organization-only cookie keeps a named add-on owner so a later user can
   assert.notEqual(later.tertiary_window?.limit_credits, 987);
 });
 
-test("an older getUsageLimits poll does not overwrite a later resolved account (#1200)", async (t) => {
+test("an older getUsageLimits poll does not overwrite a later resolved account (#1200)", { timeout: 20_000 }, async (t) => {
   const home = fixtureHome(t, { id: "user-a", access_token: "disk-a" }, ".qoder");
   resetUsageLimitsCache({ invalidateInFlight: true });
   t.after(() => resetUsageLimitsCache({ invalidateInFlight: true }));
@@ -14903,35 +14915,21 @@ test("an older getUsageLimits poll does not overwrite a later resolved account (
   }
   assert.equal(aStarted, true);
   writeEncryptedUser(home, { id: "user-b", access_token: "disk-b" });
-  let releaseBIdentity;
-  const gateBIdentity = new Promise((resolve) => { releaseBIdentity = resolve; });
-  let identityReads = 0;
-  const origAsync = fs.promises.readFile;
-  fs.promises.readFile = async function (...args) {
-    if (String(args[0]).includes(`${path.sep}.qoder${path.sep}.auth${path.sep}user`)) {
-      identityReads += 1;
-      if (identityReads === 1) await gateBIdentity;
-    }
-    return origAsync.apply(this, args);
-  };
-  t.after(() => { fs.promises.readFile = origAsync; });
-  const fromB = getUsageLimits({
+  t.after(releaseA);
+  const b = await startQoderPollWithStalledIdentity(t, {
     ...common, home, env: {},
-    providerTimeoutMs: 30,
     fetchImpl: async () => response({
       displayMode: "qoder",
       qoderUsage: { userType: "personal_pro", userId: "user-b", userQuota: { total: 700, used: 0, remaining: 700, unit: "credits" } },
     }),
   });
-  for (let i = 0; i < 100 && identityReads === 0; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+  try {
+    assert.equal((await b.pending).qoder?.primary_window?.limit_credits, 700);
+  } finally {
+    b.releaseIdentity();
+    releaseA();
+    await pendingA;
   }
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  releaseBIdentity();
-  assert.equal((await fromB).qoder?.primary_window?.limit_credits, 700);
-  releaseA();
-  await pendingA;
-  fs.promises.readFile = origAsync;
   resetUsageLimitsCache();
   const later = await getUsageLimits({
     ...common, home, env: {},
