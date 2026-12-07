@@ -155,6 +155,8 @@ const {
   parseDshIncremental,
   resolveCommandCodeSessionFiles,
   parseCommandCodeIncremental,
+  resolveZxaCodeUsageFiles,
+  parseZxaCodeIncremental,
   parseTraeCnApiIncremental,
   parseTraeIncremental,
   bucketKey,
@@ -410,6 +412,7 @@ const AUTO_SYNC_SOURCES = new Set([
   "workbuddy-ai",
   "zcode",
   "zed",
+  "zxacode",
 ]);
 const BACKGROUND_AUTO_SYNC_SOURCES = new Set([
   // Keep unscoped native 5-minute syncs bounded to dated local session trees.
@@ -418,6 +421,7 @@ const BACKGROUND_AUTO_SYNC_SOURCES = new Set([
   "every-code",
   "muse",
   "reasonix",
+  "zxacode",
 ]);
 
 // `force` says it in an automatic run too. The desktop apps refresh through
@@ -2896,6 +2900,35 @@ async function cmdSync(argv, context = {}) {
       }
     }
 
+    // ── ZXA code — passive ~/.zcode/token-usage*.jsonl reader ──
+    let zxaCodeResult = { recordsProcessed: 0, eventsAggregated: 0, bucketsQueued: 0 };
+    const zxaCodeFiles = sourceAllowed("zxacode")
+      ? resolveZxaCodeUsageFiles(process.env)
+      : [];
+    if (zxaCodeFiles.length > 0) {
+      if (progress?.enabled) {
+        progress.start(`Parsing ZXA code ${renderBar(0)} | buckets 0`);
+      }
+      try {
+        zxaCodeResult = await parseZxaCodeIncremental({
+          usageFiles: zxaCodeFiles,
+          cursors,
+          queuePath,
+          projectQueuePath,
+          env: process.env,
+          onProgress: (p) => {
+            if (!progress?.enabled) return;
+            const pct = p.total > 0 ? p.index / p.total : 1;
+            progress.update(
+              `Parsing ZXA code ${renderBar(pct)} ${formatNumber(p.index)}/${formatNumber(p.total)} files | buckets ${formatNumber(p.bucketsQueued)}`,
+            );
+          },
+        });
+      } catch (err) {
+        warnProviderParseFailure("ZXA code", err, opts);
+      }
+    }
+
     // ── pi (@mariozechner/pi-coding-agent) — passive ~/.pi/agent/sessions/**/*.jsonl reader ──
     // Skip pi parse if its agent dir resolves to the same path as omp's. This
     // prevents double-counting when explicit overrides (TOKENTRACKER_OMP_AGENT_DIR /
@@ -3535,6 +3568,7 @@ async function cmdSync(argv, context = {}) {
       workbuddyResult.recordsProcessed +
       workbuddyAiResult.recordsProcessed +
       ompResult.recordsProcessed +
+      zxaCodeResult.recordsProcessed +
       omoResult.recordsProcessed +
       piResult.recordsProcessed +
       primeAgentResult.recordsProcessed +
@@ -3584,6 +3618,7 @@ async function cmdSync(argv, context = {}) {
       workbuddyResult.bucketsQueued +
       workbuddyAiResult.bucketsQueued +
       ompResult.bucketsQueued +
+      zxaCodeResult.bucketsQueued +
       omoResult.bucketsQueued +
       piResult.bucketsQueued +
       primeAgentResult.bucketsQueued +

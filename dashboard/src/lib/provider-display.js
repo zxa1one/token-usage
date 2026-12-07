@@ -13,6 +13,7 @@ const SPECIAL_PROVIDER_NAMES = {
   lmstudio: "LM Studio",
   opensquilla: "OpenSquilla",
   unsloth: "Unsloth Studio",
+  zxacode: "ZXA code",
 };
 
 const SPECIAL_PROVIDER_COPY_KEYS = {

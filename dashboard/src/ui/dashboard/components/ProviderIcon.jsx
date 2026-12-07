@@ -440,6 +440,7 @@ const PROVIDER_LOGO_MAP = {
   OMP: "/brand-logos/omp.svg",
   OPENCLAW: "/brand-logos/openclaw.svg",
   OPENCODE: "/brand-logos/opencode.svg",
+  ZXACODE: "/brand-logos/zxacode.svg",
   PI: "/brand-logos/pi.svg",
   // Dots Studio's sail mark (right triangle + hull bar), not the chat-app
   // droplet — Dots has its own recognizable brand mark, so it overrides the

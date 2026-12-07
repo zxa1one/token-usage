@@ -27081,6 +27081,194 @@ async function parseCommandCodeIncremental({
   };
 }
 
+const {
+  resolveZxaCodeHome,
+  resolveZxaCodeUsageFiles,
+  readZxaCodeSessionMeta,
+} = require("./zxacode-session");
+
+async function parseZxaCodeIncremental({
+  usageFiles,
+  cursors,
+  queuePath,
+  projectQueuePath,
+  env = process.env,
+  onProgress,
+} = {}) {
+  const source = "zxacode";
+  const zcodeHome = resolveZxaCodeHome(env);
+  const files = Array.isArray(usageFiles) ? usageFiles : resolveZxaCodeUsageFiles(env);
+  if (!files.length) {
+    return { recordsProcessed: 0, eventsAggregated: 0, bucketsQueued: 0, projectBucketsQueued: 0 };
+  }
+
+  const hourlyState = cursors.hourly && typeof cursors.hourly === "object"
+    ? cursors.hourly
+    : { buckets: {}, updatedAt: null };
+  hourlyState.buckets = hourlyState.buckets && typeof hourlyState.buckets === "object"
+    ? hourlyState.buckets
+    : {};
+
+  const projectEnabled = Boolean(projectQueuePath);
+  const projectState = projectEnabled
+    ? (cursors.projectHourly && typeof cursors.projectHourly === "object"
+        ? cursors.projectHourly
+        : { buckets: {}, updatedAt: null })
+    : null;
+  if (projectState) {
+    projectState.buckets = projectState.buckets && typeof projectState.buckets === "object"
+      ? projectState.buckets
+      : {};
+  }
+
+  const providerState = cursors.zxacode && typeof cursors.zxacode === "object" ? cursors.zxacode : {};
+  const fileOffsets = providerState.fileOffsets && typeof providerState.fileOffsets === "object"
+    ? { ...providerState.fileOffsets }
+    : {};
+  const seenIds = new Set(Array.isArray(providerState.seenIds) ? providerState.seenIds : []);
+  const touchedBuckets = new Set();
+  const projectTouchedBuckets = new Set();
+  const sessionDirCache = new Map();
+
+  let recordsProcessed = 0;
+  let eventsAggregated = 0;
+
+  for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
+    const filePath = files[fileIdx];
+    let stat;
+    try {
+      stat = await fs.stat(filePath);
+    } catch {
+      continue;
+    }
+    const prev = fileOffsets[filePath];
+    const startOffset =
+      prev && prev.ino === stat.ino && stat.size >= prev.size
+        ? prev.size
+        : 0;
+    if (startOffset === stat.size) {
+      if (typeof onProgress === "function") {
+        onProgress({ index: fileIdx + 1, total: files.length, recordsProcessed, eventsAggregated, bucketsQueued: touchedBuckets.size });
+      }
+      continue;
+    }
+
+    let buf;
+    try {
+      const fh = await fs.open(filePath, "r");
+      try {
+        const len = stat.size - startOffset;
+        buf = Buffer.alloc(len);
+        const { bytesRead } = await fh.read(buf, 0, len, startOffset);
+        buf = buf.subarray(0, bytesRead);
+      } finally {
+        await fh.close();
+      }
+    } catch {
+      continue;
+    }
+
+    const lastNewline = buf.lastIndexOf(0x0a);
+    const completeBuf = lastNewline >= 0 ? buf.subarray(0, lastNewline + 1) : Buffer.alloc(0);
+    const committedEndOffset = startOffset + completeBuf.length;
+    if (completeBuf.length > 0) {
+      const lines = completeBuf.toString("utf8").split("\n");
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        const raw = lines[lineIdx].trim();
+        if (!raw) continue;
+        let entry;
+        try {
+          entry = JSON.parse(raw);
+        } catch {
+          continue;
+        }
+        if (!entry || entry.app !== "zcode") continue;
+        if (entry.sessionId === "provider-test") continue;
+        const tsMs = Date.parse(entry.timestamp || "");
+        if (!Number.isFinite(tsMs)) continue;
+        const bucketStart = toUtcHalfHourStart(new Date(tsMs).toISOString());
+        if (!bucketStart) continue;
+
+        const entryId = `${entry.timestamp}|${entry.sessionId || ""}|${entry.messageId || ""}|${startOffset}:${lineIdx}`;
+        if (seenIds.has(entryId)) continue;
+        recordsProcessed++;
+
+        const input = toNonNegativeInt(entry.inputTokens);
+        const output = toNonNegativeInt(entry.outputTokens);
+        const cacheRead = toNonNegativeInt(entry.cacheReadTokens);
+        const reasoning = toNonNegativeInt(entry.reasoningTokens);
+        const totalTokens = input + cacheRead + output;
+        if (totalTokens === 0 && reasoning === 0) {
+          seenIds.add(entryId);
+          continue;
+        }
+
+        const model = normalizeModelInput(entry.model) || "zxacode-unknown";
+        const delta = {
+          input_tokens: input,
+          cached_input_tokens: cacheRead,
+          cache_creation_input_tokens: 0,
+          output_tokens: output,
+          reasoning_output_tokens: reasoning,
+          total_tokens: totalTokens,
+          conversation_count: 1,
+        };
+
+        const bucket = getHourlyBucket(hourlyState, source, model, bucketStart);
+        addTotals(bucket.totals, delta);
+        touchedBuckets.add(bucketKey(source, model, bucketStart));
+
+        if (projectEnabled && entry.sessionId) {
+          let dir = sessionDirCache.get(entry.sessionId);
+          if (dir === undefined) {
+            const meta = readZxaCodeSessionMeta(zcodeHome, entry.sessionId);
+            dir = meta?.directory || zcodeHome;
+            sessionDirCache.set(entry.sessionId, dir);
+          }
+          const projectRef = canonicalizeProjectRef(dir) || dir;
+          const projectKey = deriveProjectKeyFromRef(projectRef);
+          if (projectKey) {
+            const projectBucket = getProjectBucket(projectState, projectKey, source, bucketStart, projectRef);
+            addTotals(projectBucket.totals, delta);
+            projectTouchedBuckets.add(projectBucketKey(projectKey, source, bucketStart));
+          }
+        }
+
+        seenIds.add(entryId);
+        eventsAggregated++;
+      }
+    }
+
+    fileOffsets[filePath] = { size: committedEndOffset, mtimeMs: stat.mtimeMs, ino: stat.ino };
+    if (typeof onProgress === "function") {
+      onProgress({ index: fileIdx + 1, total: files.length, recordsProcessed, eventsAggregated, bucketsQueued: touchedBuckets.size });
+    }
+  }
+
+  const seenArr = Array.from(seenIds);
+  const cappedSeen = seenArr.length > 20_000 ? seenArr.slice(seenArr.length - 20_000) : seenArr;
+  const bucketsQueued = await enqueueTouchedBuckets({ queuePath, hourlyState, touchedBuckets });
+  const projectBucketsQueued = projectEnabled
+    ? await enqueueTouchedProjectBuckets({ projectQueuePath, projectState, projectTouchedBuckets })
+    : 0;
+
+  const updatedAt = new Date().toISOString();
+  hourlyState.updatedAt = updatedAt;
+  cursors.hourly = hourlyState;
+  if (projectState) {
+    projectState.updatedAt = updatedAt;
+    cursors.projectHourly = projectState;
+  }
+  cursors.zxacode = {
+    ...providerState,
+    seenIds: cappedSeen,
+    fileOffsets,
+    updatedAt,
+  };
+
+  return { recordsProcessed, eventsAggregated, bucketsQueued, projectBucketsQueued };
+}
+
 module.exports = {
   parseTraeIncremental,
   listRolloutFiles,
@@ -27361,4 +27549,8 @@ module.exports = {
   commandCodeUsageToTotals,
   extractCommandCodeSessionUsage,
   parseCommandCodeIncremental,
+  // ZXA code (local Z Engine) — passive ~/.zcode/token-usage*.jsonl reader
+  resolveZxaCodeHome,
+  resolveZxaCodeUsageFiles,
+  parseZxaCodeIncremental,
 };

@@ -56,6 +56,7 @@ extension Color {
         case "openclaw":  return .pink
         case "cursor":    return .yellow
         case "everycode": return .cyan
+        case "zxacode":   return .indigo
         default:          return .gray
         }
     }
