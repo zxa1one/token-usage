@@ -47,7 +47,7 @@ embedded="$resources/EmbeddedServer/tokentracker"
 mv "$embedded/dashboard/dist" "$stage/original-dashboard"
 ditto "$assets" "$embedded/dashboard/dist"
 find "$embedded/dashboard/dist" -maxdepth 1 -type f -name '*.html' ! -name 'index.html' -delete
-for source in bin/tracker.js src/commands/serve.js src/commands/sync.js src/lib/local-api.js; do
+for source in bin/tracker.js src/commands/serve.js src/commands/sync.js src/lib/local-api.js src/lib/rollout.js src/lib/session-analytics.js src/lib/zxacode-session.js; do
   cp -p "$repo/$source" "$embedded/$source"
 done
 
