@@ -1307,7 +1307,7 @@ function localDataApiPlugin() {
 
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, ROOT_DIR, "VITE_");
-  const personalDashboard = env.VITE_TOKENTRACKER_PERSONAL === "1";
+  const personalDashboard = env.VITE_TOKENTRACKER_PERSONAL !== "0";
   const backendConfiguration = validateInsforgeBuildEnv(env);
   if (backendConfiguration.errorCode)
     throw new Error(`InsForge frontend configuration rejected: ${backendConfiguration.errorCode}. Values were not logged.`);
