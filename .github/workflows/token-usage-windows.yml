@@ -14,15 +14,15 @@ jobs:
       TOKENTRACKER_BUILD_PET: "1"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.22.2
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
 
@@ -148,7 +148,7 @@ jobs:
           if ($LASTEXITCODE -or !($portable -match '\.personal-dashboard$')) { throw "Missing personal dashboard marker in Windows zip" }
 
       - name: Upload Windows builds
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Token-usage-Windows-x64
           path: release-output/*
