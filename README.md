@@ -6,7 +6,28 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 相比原版，这个版本简化了界面，改用横向导航和红色像素恐龙图标，默认开启个人版构建并关闭云同步与使用统计上报。
 
-## Personal.13
+## 下载与安装
+
+当前版本为 [v1.5.41-personal.13](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.13)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
+
+| 平台 | 下载 | 安装方式 |
+| --- | --- | --- |
+| macOS 通用版（Apple 芯片和 Intel） | [DMG](https://github.com/zxa1one/token-usage/releases/latest/download/Token-usage-macOS-universal.dmg) | 打开磁盘映像，将 Token usage 拖到「应用程序」。 |
+| Windows x64 安装版 | [EXE](https://github.com/zxa1one/token-usage/releases/latest/download/Token-usage-Windows-x64-Setup.exe) | 运行安装程序，按提示完成安装。 |
+| Windows x64 便携版 | [ZIP](https://github.com/zxa1one/token-usage/releases/latest/download/Token-usage-Windows-x64-Portable.zip) | 完整解压后运行文件夹中的 `TokenTracker.exe`。 |
+
+### macOS 安装说明
+
+DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验证开发者，先尝试打开一次，再到「系统设置 → 隐私与安全性」选择「仍要打开」。[Apple 的打开说明](https://support.apple.com/zh-cn/102445)
+
+也可以在终端运行安装脚本。脚本会先校验 GitHub 发布包的 SHA-256 和应用签名，再安装并打开 Token usage。
+
+```sh
+curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
+bash /tmp/install-token-usage-macos.sh
+```
+
+## Personal.13 更新内容
 
 - 在「用量」中展开「Codex 渠道」，按日期、渠道和模型查看本机用量、请求数、输入、输出、推理、缓存命中率和费用。路由显示 Zrouter 与 CC Switch。未匹配的本地事件按 Codex 记录的提供方归类，缺少证据的旧数据标为渠道未确认。
 - 在「设置 → 路由与余额」查看数据源状态、补计量和模型校正量。「重新扫描并修复」会重新读取历史记录。首次扫描后按文件偏移增量读取，监听写入，定时补扫。休眠唤醒后重新同步。
@@ -20,21 +41,13 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 余额优先读取已配置的供应商接口，也支持 Zrouter 的本地余额记录。自定义接口每 5 分钟查询一次，支持 HTTPS 或本机 HTTP GET、可选 Bearer 令牌及 JSON 数值字段路径，例如 `data.balance`。供应商设置和令牌保存在本机 `route-providers.json`，达到阈值时用量页显示提醒。Windows 上的 `~` 表示当前用户目录。
 
+## 历史更新
+
 ### Personal.12
+
 - 原生接入 **ZXA code**（`zxacode`）：自动读取 `~/.zcode/token-usage.jsonl`、`~/.zcode/token-usage-YYYY-MM.jsonl` 与 `~/.zcode/sessions/*.json`，在菜单栏、桌面小组件、用量图表和会话列表中完整展示 ZXA code 数据与专属图标，并支持写入后自动触发刷新。
 - 前端构建默认固定为 **Token usage** 个人版，不再回退为原版 Token Tracker 界面。
 
-[macOS 通用版与 Windows x64 下载](https://github.com/zxa1one/token-usage/releases/latest) · [查看更新记录](https://github.com/zxa1one/token-usage/releases)
-
-### macOS 安装
-
-可以从 Releases 下载 DMG，或在终端运行安装脚本。脚本会先校验 GitHub 发布包的 SHA-256 和应用签名，再安装并打开 Token usage。
-
-```sh
-curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
-bash /tmp/install-token-usage-macos.sh
-```
-
-DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验证开发者，先尝试打开一次，再到「系统设置 → 隐私与安全性」选择「仍要打开」。[Apple 的打开说明](https://support.apple.com/zh-cn/102445)
+## 致谢与许可
 
 感谢 [xiufengsun](https://github.com/xiufengsun) 开源原项目。本项目沿用 [MIT 许可证](LICENSE)。
