@@ -326,7 +326,7 @@ struct ClawdCompanionView: View {
             floatingUsageContent
         } else {
             Text(bubbleText)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(.system(size: liveHeader ? 11 : 12, weight: .medium, design: .rounded))
                 .lineLimit(layout == .floating ? 2 : 3)
                 .lineSpacing(1)
         }
@@ -430,6 +430,7 @@ struct ClawdCompanionView: View {
     }
 
     private func triggerManualSync() {
+        if liveHeader { LiveMonitor.shared.rescan() }
         guard !viewModel.isSyncing else { return }
         Task { await viewModel.triggerSync() }
     }

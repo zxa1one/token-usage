@@ -14,6 +14,7 @@ struct LiveTask: Codable, Identifiable, Equatable {
     let status: String
     let tokens: Int
     let cost: Double?
+    let cloud: Bool?
 
     var name: String {
         switch client {
@@ -25,10 +26,11 @@ struct LiveTask: Codable, Identifiable, Equatable {
     }
 
     var finished: Bool { ["failed", "completed", "interrupted"].contains(status) }
-    var running: Bool { !finished && status != "waiting" && status != "unknown" }
+    var recentActivity: Bool { status == "recent" }
+    var running: Bool { !finished && !recentActivity && status != "waiting" && status != "unknown" }
     var priority: Int { status == "waiting" ? 0 : finished ? 2 : 1 }
     var updatedAt: Date { Date(timeIntervalSince1970: updated / 1000) }
-    var expiry: Date { updatedAt.addingTimeInterval(finished ? 15 : 3600) }
+    var expiry: Date { updatedAt.addingTimeInterval(recentActivity ? 600 : finished ? 15 : 3600) }
 
     func elapsed(at now: Date) -> String? {
         guard let start else { return nil }
@@ -40,6 +42,10 @@ struct LiveTask: Codable, Identifiable, Equatable {
         let workspace = NSWorkspace.shared
         if client == "codex", let thread, UUID(uuidString: thread) != nil,
            let url = URL(string: "codex://threads/" + thread), workspace.open(url) { return }
+        if client == "codex", let url = workspace.urlForApplication(withBundleIdentifier: "com.openai.codex") {
+            workspace.open(url)
+            return
+        }
         let apps = ["codex": "Codex", "claude": "Claude", "zxacode": "ZXA Code",
                     "antigravity": "Antigravity", "cursor": "Cursor", "deepseek": "DeepSeek", "gemini": "Gemini"]
         if let app = apps[client] {
@@ -139,7 +145,7 @@ final class LiveMonitor: ObservableObject {
         NotificationCenter.default.publisher(for: .nativeSettingsChanged)
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.refresh() }.store(in: &cancellables)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
-            .receive(on: RunLoop.main).sink { [weak self] _ in self?.reload() }.store(in: &cancellables)
+            .receive(on: RunLoop.main).sink { [weak self] _ in self?.rescan() }.store(in: &cancellables)
         refresh()
     }
 
@@ -154,7 +160,20 @@ final class LiveMonitor: ObservableObject {
         if !running.isEmpty { return "thinking" }
         if tasks.contains(where: { $0.status == "failed" }) { return "failed" }
         if tasks.contains(where: { $0.status == "completed" && -$0.updatedAt.timeIntervalSinceNow < 1 }) { return "completed" }
+        if tasks.contains(where: { $0.recentActivity && -$0.updatedAt.timeIntervalSinceNow < 12 }) { return "thinking" }
         return -lastActivity.timeIntervalSinceNow >= 600 ? "sleeping" : "idle"
+    }
+
+    private var scanning = false
+    func rescan() {
+        reload()
+        guard !scanning else { return }
+        scanning = true
+        Task {
+            defer { scanning = false }
+            try? await APIClient.shared.refreshLiveTasks()
+            reload()
+        }
     }
 
     func reload() {
@@ -182,6 +201,10 @@ final class LiveMonitor: ObservableObject {
         onChange?()
         expiryTimer?.invalidate()
         var deadlines = next.map(\.expiry)
+        for task in next where task.recentActivity {
+            let feedbackEnd = task.updatedAt.addingTimeInterval(12)
+            if feedbackEnd > now { deadlines.append(feedbackEnd) }
+        }
         for task in next where task.running && Self.enabled("stalled") {
             let threshold = task.updatedAt.addingTimeInterval(600)
             if threshold > now { deadlines.append(threshold) }

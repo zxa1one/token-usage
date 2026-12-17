@@ -2309,6 +2309,15 @@ function createLocalApiHandler({ queuePath, routes = null, serverVersion = null,
     }
     if (p === "/api/deepseek-status") return relayProviderStatus("deepseek", "DeepSeek")(req, res);
     if (p === "/api/opencode-status") return relayProviderStatus("opencode", "OpenCode")(req, res);
+    if (routes && p === "/api/live-tasks/refresh") {
+      if (req.method !== "POST" || !isAuthorizedLocalMutation(req)) {
+        json(res, { ok: false }, 401);
+        return true;
+      }
+      await routes.refreshLiveTasks();
+      json(res, { ok: true });
+      return true;
+    }
     if (routes && p === "/api/route-usage") {
       if (!isAuthorizedLocalMutation(req)) {
         json(res, { code: "unauthorized" }, 401);

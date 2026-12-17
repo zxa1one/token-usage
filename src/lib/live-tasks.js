@@ -13,6 +13,51 @@ const states = new Set(["thinking", "reading", "editing", "running", "searching"
   "waiting", "responding", "unknown", ...terminal]);
 const names = { zrouter: "Zrouter", ccSwitch: "CC Switch", openai: "OpenAI" };
 
+// Desktop can publish a turn before the first rollout write. Cloud threads
+// can have only a user-activity timestamp, which is never proof of execution.
+function desktopTasks(codexHome, now) {
+  const rows = new Map();
+  const isThread = id => typeof id === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id);
+  function query(file, sql) {
+    if (!fs.existsSync(file)) return [];
+    let db;
+    try {
+      const { DatabaseSync } = require("node:sqlite");
+      db = new DatabaseSync(file, { readOnly: true });
+      return db.prepare(sql).all();
+    } catch {
+      // Desktop stores are optional and their schemas vary by version.
+      return null;
+    } finally {
+      db?.close();
+    }
+  }
+
+  const activity = query(path.join(codexHome, ".codex-global-state.sqlite"),
+    "SELECT value FROM settings WHERE key='thread-user-activity-times-v1' AND length(value)<1048576");
+  const active = query(path.join(codexHome, "sqlite/codex.db"),
+    "SELECT thread_id, observed_at_ms FROM active_chat_turns ORDER BY observed_at_ms DESC LIMIT 64");
+  for (const record of activity || []) {
+    let entries;
+    try { entries = Object.entries(JSON.parse(record.value)); } catch { continue; }
+    for (const [identity, updated] of entries) {
+      if (!Number.isSafeInteger(updated) || updated > now || now - updated >= 600000) continue;
+      let pair;
+      try { pair = JSON.parse(identity); } catch { continue; }
+      if (!Array.isArray(pair) || pair[0] !== "durable" || !isThread(pair[1])) continue;
+      const thread = pair[1];
+      rows.set(thread, { id: hash("codex:recent:" + thread), client: "codex", thread,
+        updated, status: "recent", cloud: true, tokens: 0 });
+    }
+  }
+  for (const { thread_id: thread, observed_at_ms: updated } of active || []) {
+    if (!isThread(thread) || !Number.isSafeInteger(updated) || updated > now || now - updated >= 3600000) continue;
+    rows.set(thread, { id: hash("codex:desktop:" + thread + ":" + updated), client: "codex", thread,
+      updated, status: "active", cloud: rows.has(thread), tokens: 0 });
+  }
+  return { rows, retry: !activity || !active };
+}
+
 function operation(name, args) {
   if (/edit|write|patch|replace/i.test(name)) return "editing";
   if (/read|view|list_files/i.test(name)) return "reading";
@@ -127,12 +172,15 @@ function createLiveTasks({ home, directory, codexHome }) {
   const timers = new Map();
   const codexFiles = new Map();
   const discovering = new Set();
+  let desktop = new Map();
+  let desktopTimer;
+  let retries = 0;
   let writing = Promise.resolve();
   let last = "";
   let stopped = false;
   let activity = [];
 
-  function publish() {
+  function publish(force = false) {
     const rows = [];
     for (const [key, state] of sessions) {
       const task = state.task;
@@ -157,8 +205,15 @@ function createLiveTasks({ home, directory, codexHome }) {
       }
       rows.push(row);
     }
+    for (const [thread, row] of desktop) {
+      const local = rows.find(task => task.thread === thread);
+      if (local && (!terminal.has(local.status) || local.updated >= row.updated)) continue;
+      if (Date.now() - row.updated >= (row.status === "recent" ? 600000 : 3600000)) continue;
+      if (local) rows.splice(rows.indexOf(local), 1);
+      rows.push(row);
+    }
     const data = JSON.stringify(rows.sort((a, b) => b.updated - a.updated).slice(0, 64));
-    if (stopped || data === last) return writing;
+    if (stopped || (!force && data === last)) return writing;
     last = data;
     writing = writing.then(() => writeFileAtomic(path.join(directory, "live-tasks.json"), data, { mode: 0o600 }))
       .catch(() => { last = ""; });
@@ -244,25 +299,93 @@ function createLiveTasks({ home, directory, codexHome }) {
     }, 180).unref());
   }
 
-  async function discover(client, dir) {
+  async function discover(client, dir, immediate = false) {
     const folder = await fs.promises.opendir(dir);
     for await (const entry of folder) {
       if (stopped) break;
       const file = path.join(dir, entry.name);
       if (entry.isDirectory() && client !== "zxacode") {
-        await discover(client, file).catch(() => {});
+        await discover(client, file, immediate).catch(() => {});
       } else if (entry.isFile() && entry.name.endsWith(".jsonl")) {
         const stat = await fs.promises.lstat(file).catch(() => null);
         if (stopped || !stat?.isFile()) continue;
         if (client === "codex") followCodexFile(file, stat);
         const cursor = files.get(file);
         if (cursor?.ino === stat.ino && cursor.offset === stat.size) continue;
-        if (Date.now() - stat.mtimeMs <= 3600000) enqueue(client, file);
+        if (Date.now() - stat.mtimeMs > 3600000) continue;
+        if (immediate) {
+          try { read(client, file); } catch { /* The next scan can retry a concurrent replacement. */ }
+        } else {
+          enqueue(client, file);
+        }
       }
     }
   }
 
+  function refreshDesktop(force = false) {
+    if (stopped) return;
+    const result = desktopTasks(codexHome, Date.now());
+    if (result.retry && retries < 3) {
+      retries++;
+      scheduleDesktop();
+      return publish(force);
+    }
+    retries = 0;
+    desktop = result.rows;
+    return publish(force);
+  }
+
+  function scheduleDesktop() {
+    if (desktopTimer || stopped) return;
+    desktopTimer = setTimeout(() => {
+      desktopTimer = null;
+      refreshDesktop();
+    }, 250).unref();
+  }
+
+  // On macOS directory events can wait for SQLite to close its WAL.
+  // Track the open file as well and reattach after rotation.
+  function followStore(file) {
+    if (stopped || watches.has(file) || !fs.existsSync(file)) return;
+    try {
+      const watcher = fs.watch(file, { persistent: false }, event => {
+        if (event === "rename") close();
+        scheduleDesktop();
+      });
+      function close() {
+        watcher.close();
+        if (watches.get(file) === watcher) watches.delete(file);
+      }
+      watcher.on("error", close);
+      watches.set(file, watcher);
+    } catch { /* The parent directory watcher can retry. */ }
+  }
+
+  function watchDesktop(dir, name) {
+    followStore(path.join(dir, name));
+    followStore(path.join(dir, name + "-wal"));
+    if (stopped || watches.has(dir) || !fs.existsSync(dir)) return;
+    try {
+      const watcher = fs.watch(dir, { persistent: false }, (_, file) => {
+        if (!file || file === name || file === name + "-wal") {
+          followStore(path.join(dir, name));
+          followStore(path.join(dir, name + "-wal"));
+          scheduleDesktop();
+        }
+        if (file === "sqlite") {
+          watchDesktop(path.join(codexHome, "sqlite"), "codex.db");
+          scheduleDesktop();
+        }
+      });
+      watcher.on("error", () => { watcher.close(); watches.delete(dir); });
+      watches.set(dir, watcher);
+    } catch { /* Reattach on maintenance or manual refresh. */ }
+  }
+
   function watch() {
+    watchDesktop(codexHome, ".codex-global-state.sqlite");
+    watchDesktop(path.join(codexHome, "sqlite"), "codex.db");
+    refreshDesktop();
     for (const [client, dir] of roots) {
       if (stopped || !fs.existsSync(dir)) continue;
       // Called on attach and by the existing one-minute maintenance timer.
@@ -284,9 +407,14 @@ function createLiveTasks({ home, directory, codexHome }) {
 
   return {
     watch,
+    async refresh() {
+      await discover("codex", path.join(codexHome, "sessions"), true).catch(() => {});
+      await refreshDesktop(true);
+    },
     reconcile(events) { activity = events; return publish(); },
     stop() {
       stopped = true;
+      clearTimeout(desktopTimer);
       for (const watcher of watches.values()) watcher.close();
       for (const entry of codexFiles.values()) entry.close();
       for (const timer of timers.values()) clearTimeout(timer);

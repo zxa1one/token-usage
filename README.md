@@ -8,7 +8,7 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 ## 下载与安装
 
-当前版本为 [v1.5.41-personal.16](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.16)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
+当前版本为 [v1.5.41-personal.17](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.17)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
@@ -26,6 +26,15 @@ DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验�
 curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
 bash /tmp/install-token-usage-macos.sh
 ```
+
+## Personal.17 · macOS 实时任务
+
+- Codex 桌面端启动任务后，小窗会结合本地运行记录和会话日志，同一会话只显示一行。
+- 云端会话仅提供活动时间时，Claw 会短暂踏步，小窗显示「最近有活动 · 运行状态未知」和活动时间。记录保留 10 分钟，运行数仅统计有运行信号的任务。Token 和费用以可用的用量记录为准。
+- 打开小窗、点击刷新或唤醒 Mac 时，重新扫描 Codex 会话并更新任务列表。桌面端状态数据在本机只读处理。
+- 小窗任务和限额字号调整为 11–12 pt，用量数字调整为 14–15 pt。
+
+Windows x64 安装版和便携版沿用 Personal.15。
 
 ## Personal.16 · macOS 菜单栏小窗
 

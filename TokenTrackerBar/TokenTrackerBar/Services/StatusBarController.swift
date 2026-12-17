@@ -899,7 +899,7 @@ final class StatusBarController: NSObject {
             return
         }
 
-        if PersonalEdition.isEnabled { LiveMonitor.shared.reload() }
+        if PersonalEdition.isEnabled { LiveMonitor.shared.rescan() }
 
         // Prefer the status-item button as the positioning view on its own
         // screen so the popover follows the revealed full-screen menu bar

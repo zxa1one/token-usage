@@ -243,7 +243,7 @@ function createRouteService({ directory, readRows, home = require("node:os").hom
     await balances(true);
     await notify();
   }
-  return { start, stop, overlay, report, metrics, action, exportRows };
+  return { start, stop, overlay, report, metrics, action, exportRows, refreshLiveTasks: live.refresh };
 }
 
 module.exports = { createRouteService, summarize };

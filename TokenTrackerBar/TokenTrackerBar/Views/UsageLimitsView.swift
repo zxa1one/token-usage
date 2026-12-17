@@ -88,7 +88,7 @@ struct UsageLimitsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: Self.rowColumnSpacing) {
                         Text(Strings.usageLimitsTitle)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                         SettingsGearButton(isPresented: $showSettings) {
                             LimitsSettingsView(store: settings)
                         }
@@ -97,7 +97,7 @@ struct UsageLimitsView: View {
                         Text(Strings.quotaResetColumn)
                             .frame(width: effectiveResetColumnWidth, alignment: .trailing)
                     }
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
 
                     if visibleGroups.isEmpty {
@@ -366,7 +366,7 @@ struct UsageLimitsView: View {
                         .frame(width: 17, height: 17)
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                 if let sub = subscription {
                     subscriptionBadge(sub)
                 }
@@ -728,7 +728,7 @@ struct UsageLimitsView: View {
     /// text stays reachable through the hover tooltip.
     private func rowLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12))
+            .font(.system(size: 11))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             // Unmeasured first pass renders at natural width (as if fixedSize);
@@ -738,7 +738,7 @@ struct UsageLimitsView: View {
             .frame(width: labelColumnWidth > 0 ? min(labelColumnWidth, Self.labelColumnMaxWidth) : nil, alignment: .leading)
             .background(alignment: .topLeading) {
                 Text(text)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .opacity(0)
@@ -809,14 +809,14 @@ struct UsageLimitsView: View {
             .animation(reduceMotion ? .none : .easeOut(duration: 0.5), value: displayValue)
 
             Text(displayPercentLabel(displayValue))
-                .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                .font(.system(size: 11, weight: .medium)).monospacedDigit()
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .frame(width: Self.percentColumnWidth, alignment: .trailing)
 
             if let reset {
                 Text(reset)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -904,13 +904,13 @@ struct UsageLimitsView: View {
                 )
 
                 Text(percentLabel)
-                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                    .font(.system(size: 11, weight: .medium)).monospacedDigit()
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .frame(width: Self.percentColumnWidth, alignment: .trailing)
 
                 Text(remaining)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .monospacedDigit()
                     .foregroundStyle(view.expired ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tertiary))
                     .lineLimit(1)

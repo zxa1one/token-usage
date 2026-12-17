@@ -157,7 +157,7 @@ struct DashboardView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Strings.menuPopoverContent)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .frame(height: 30)
                     .accessibilityAddTraits(.isHeader)
 
@@ -179,7 +179,7 @@ struct DashboardView: View {
                         .toggleStyle(.switch)
                         .controlSize(.small)
                     }
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .frame(height: 32)
                 }
                 if PersonalEdition.isEnabled && !monitor.history.isEmpty {

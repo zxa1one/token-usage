@@ -123,3 +123,68 @@ test("a resumed Codex writer stays visible when recursive change events are miss
   send("task_complete");
   assert.equal((await waitFor("completed")).id, active.id);
 });
+
+test("Codex Desktop cloud activity is separate from confirmed work and manual refresh repairs missed writes", async t => {
+  const { DatabaseSync } = require("node:sqlite");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "monitor-desktop-"));
+  const codexHome = path.join(home, ".codex");
+  const sessions = path.join(codexHome, "sessions/2024/02/03");
+  fs.mkdirSync(sessions, { recursive: true });
+  fs.mkdirSync(path.join(codexHome, "sqlite"));
+  const store = new DatabaseSync(path.join(codexHome, ".codex-global-state.sqlite"));
+  const turns = new DatabaseSync(path.join(codexHome, "sqlite/codex.db"));
+  const monitor = createLiveTasks({ home, directory: home, codexHome });
+  t.after(() => {
+    monitor.stop();
+    store.close();
+    turns.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  store.exec("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)");
+  turns.exec("PRAGMA journal_mode=WAL; CREATE TABLE active_chat_turns(thread_id TEXT, observed_at_ms INTEGER)");
+  const thread = "abcdefab-0000-1234-5678-abcdefabcdef";
+  const other = "abcdefab-0000-1234-5678-abcdefabcdee";
+  const now = Date.now() - 1000;
+  const update = store.prepare("INSERT OR REPLACE INTO settings VALUES ('thread-user-activity-times-v1', ?)");
+  const file = path.join(home, "live-tasks.json");
+  const read = () => JSON.parse(fs.readFileSync(file));
+  const watch = fs.watch;
+  t.mock.method(fs, "watch", (dir, options, fn) =>
+    watch(dir, options, String(dir).includes("sessions") ? () => {} : fn));
+  monitor.watch();
+  update.run(JSON.stringify({
+    [JSON.stringify(["durable", thread])]: now,
+    [JSON.stringify(["durable", other])]: now - 601000,
+    [JSON.stringify(["local", other])]: now,
+    malformed: now,
+  }));
+  async function waitFor(status) {
+    for (let i = 0; i < 60; i++) {
+      if (fs.existsSync(file) && read()[0]?.status === status) return;
+      await delay(50);
+    }
+    assert.fail("missing " + status);
+  }
+  await waitFor("recent");
+  assert.equal(read().length, 1);
+  assert.equal(read()[0].cloud, true);
+  assert.equal(read()[0].start, undefined);
+  turns.prepare("INSERT INTO active_chat_turns VALUES (?, ?)").run(thread, now);
+  await waitFor("active");
+  turns.exec("DELETE FROM active_chat_turns");
+  await waitFor("recent");
+  update.run("{}");
+  turns.prepare("INSERT INTO active_chat_turns VALUES (?, ?)").run(other, now);
+  const log = path.join(sessions, "rollout-" + other + ".jsonl");
+  const line = type => JSON.stringify({ type: "event_msg", timestamp: Date.now(), payload: { type } }) + "\n";
+  fs.writeFileSync(log, line("task_started") + line("exec_approval_request"));
+  await monitor.refresh();
+  assert.equal(read().length, 1);
+  assert.equal(read()[0].status, "waiting");
+  fs.unlinkSync(file);
+  await monitor.refresh();
+  assert.equal(read()[0].status, "waiting");
+  fs.appendFileSync(log, line("task_complete"));
+  await monitor.refresh();
+  assert.equal(read()[0].status, "completed");
+});

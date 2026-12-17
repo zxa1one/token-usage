@@ -151,6 +151,10 @@ actor APIClient {
         return response.subscriptions ?? []
     }
 
+    func refreshLiveTasks() async throws {
+        let _: SyncResponse = try await post("/api/live-tasks/refresh")
+    }
+
     func triggerSync(drain: Bool = false, auto: Bool = false) async throws -> SyncResponse {
         let body: Data
         if drain {
@@ -288,7 +292,7 @@ actor APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if path == "/functions/tokentracker-local-sync" {
+        if path == "/functions/tokentracker-local-sync" || path == "/api/live-tasks/refresh" {
             request.setValue(try await fetchLocalAuthToken(), forHTTPHeaderField: "x-tokentracker-local-auth")
         }
         request.httpBody = body

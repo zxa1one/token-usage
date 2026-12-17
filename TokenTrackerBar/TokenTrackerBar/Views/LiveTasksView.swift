@@ -8,6 +8,8 @@ struct LiveTasksView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func label(_ state: String) -> String {
+        if state == "recent" { return chinese ? "最近有活动 · 运行状态未知" : "Recent activity · status unavailable" }
+        if state == "active" { return chinese ? "正在运行" : "Active" }
         if !chinese { return state.capitalized }
         return ["thinking": "正在思考", "editing": "正在编辑文件", "reading": "正在读取文件",
                 "testing": "正在运行测试", "running": "正在执行命令", "searching": "正在搜索",
@@ -33,17 +35,26 @@ struct LiveTasksView: View {
                 icon(task).frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text(task.name).font(.system(size: 13, weight: .semibold))
+                        Text(task.name).font(.system(size: 12, weight: .semibold))
+                        if task.cloud == true {
+                            Text(chinese ? "云端" : "Cloud").foregroundStyle(.secondary)
+                        }
                         if let project = task.project, !project.isEmpty {
                             Text("/  " + project).foregroundStyle(.secondary).truncationMode(.middle)
                         }
                         Spacer()
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(task.elapsed(at: context.date) ?? "").monospacedDigit()
-                        }.fixedSize()
+                        if task.recentActivity {
+                            Text(task.updatedAt, style: .time).monospacedDigit().foregroundStyle(.secondary)
+                        } else if task.start != nil {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Text(task.elapsed(at: context.date) ?? "").monospacedDigit()
+                            }.fixedSize()
+                        }
                     }
                     HStack(spacing: 6) {
-                        if task.status == "waiting" {
+                        if task.recentActivity {
+                            Image(systemName: "clock").foregroundStyle(.secondary)
+                        } else if task.status == "waiting" {
                             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
                         } else {
                             Circle().fill(task.finished ? (task.status == "failed" ? Color.red : .secondary) : .blue)
@@ -57,10 +68,10 @@ struct LiveTasksView: View {
                         if let cost = task.cost {
                             Text(String(format: "·  $%.2f", cost)).foregroundStyle(.secondary)
                         }
-                    }.font(.system(size: 12)).monospacedDigit()
+                    }.font(.system(size: 11)).monospacedDigit()
                     if task.model != nil || task.channel != nil {
                         Text([task.model, task.channel].compactMap { $0 }.joined(separator: "  ·  "))
-                            .font(.system(size: 12)).foregroundStyle(.secondary).truncationMode(.middle)
+                            .font(.system(size: 11)).foregroundStyle(.secondary).truncationMode(.middle)
                     }
                 }
             }
@@ -72,10 +83,12 @@ struct LiveTasksView: View {
         VStack(spacing: 0) {
             Divider().padding(.bottom, 12)
             HStack {
-                Text(Strings.liveTasks).font(.system(size: 13, weight: .semibold))
+                Text(Strings.liveTasks).font(.system(size: 12, weight: .semibold))
                 Spacer()
                 let count = tasks.filter(\.running).count
-                Text(chinese ? "\(count) 个运行中" : "\(count) running").foregroundStyle(.secondary)
+                if count > 0 {
+                    Text(chinese ? "\(count) 个运行中" : "\(count) running").foregroundStyle(.secondary)
+                }
             }.padding(.bottom, 4)
             ForEach(Array(tasks.prefix(expanded ? tasks.count : 3))) { task in
                 if task.id != tasks.first?.id { Divider().padding(.leading, 30).opacity(0.6) }
@@ -91,7 +104,7 @@ struct LiveTasksView: View {
             }
             Divider().padding(.top, 4)
         }
-        .font(.system(size: 12))
+        .font(.system(size: 11))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: expanded)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: tasks.map(\.id))
     }
@@ -104,8 +117,8 @@ struct LiveSummary: View {
 
     private func metric(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 12)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 17, weight: .semibold)).monospacedDigit()
+            Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.65)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -142,7 +155,7 @@ struct MinuteUsageChart: View {
                             Text(chinese ? "Codex 近一分钟" : "Codex · last minute").foregroundStyle(.secondary)
                             Spacer()
                             Text(TokenFormatter.formatCompact(values.reduce(0, +)) + " tokens")
-                        }.font(.system(size: 12))
+                        }.font(.system(size: 11))
                         HStack(alignment: .bottom, spacing: 3) {
                             ForEach(Array(values.enumerated()), id: \.offset) { _, value in
                                 Capsule().fill(Color.blue.opacity(value > 0 ? 0.85 : 0.28))
