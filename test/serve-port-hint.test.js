@@ -549,28 +549,38 @@ test("real serve entry exits duplicate cleanly without replacing the first proce
   await waitForLocalAuth(port, CURRENT_PACKAGE_VERSION);
   assert.equal(first.exitCode, null, `first serve exited early: ${firstOutput.stderr}`);
 
+  // The personal dashboard deliberately omits both cloud auth endpoints.
+  // Check that contract explicitly while retaining the full-edition checks.
+  const personal = env.TOKENTRACKER_PERSONAL === "1" ||
+    fs.existsSync(path.join(__dirname, "../dashboard/dist/.personal-dashboard"));
   // Exercise the real serve preflight dispatch, which runs before API routing.
   for (const [origin, expected] of [["https://untrusted.example.invalid", 403], ["null", 403],
     [`http://127.0.0.1:${port}`, 204]]) {
     const response = await fetch(`http://127.0.0.1:${port}/api/auth/refresh`, {
       method: "OPTIONS", headers: { Origin: origin },
     });
-    assert.equal(response.status, expected);
+    assert.equal(response.status, personal ? 404 : expected);
     assert.equal(response.headers.get("access-control-allow-origin"), null);
     assert.equal(response.headers.get("set-cookie"), null);
-    if (expected === 403) assert.equal((await response.json()).code, "untrusted_auth_origin");
+    if (personal) assert.equal((await response.json()).code, "not_found");
+    else if (expected === 403) assert.equal((await response.json()).code, "untrusted_auth_origin");
   }
   const { token: localToken } = await (await fetch(`http://127.0.0.1:${port}/api/local-auth`)).json();
   const markerUrl = `http://127.0.0.1:${port}/api/auth-bridge/verifier`;
   const marked = await fetch(markerUrl, { method: "PUT",
     headers: { "Content-Type": "application/json", "X-TokenTracker-Local-Auth": localToken },
     body: JSON.stringify({ native: true }) });
-  assert.equal(marked.status, 200);
+  assert.equal(marked.status, personal ? 404 : 200);
   const foreignMarker = await fetch(markerUrl, { headers: { "Sec-Fetch-Site": "cross-site" } });
-  assert.equal(foreignMarker.status, 403);
+  assert.equal(foreignMarker.status, personal ? 404 : 403);
   const localMarker = await fetch(markerUrl);
-  assert.equal((await localMarker.json()).native, true);
-  assert.equal((await (await fetch(markerUrl)).json()).native, false);
+  if (personal) {
+    assert.equal(localMarker.status, 404);
+    assert.equal((await localMarker.json()).code, "not_found");
+  } else {
+    assert.equal((await localMarker.json()).native, true);
+    assert.equal((await (await fetch(markerUrl)).json()).native, false);
+  }
 
   const second = cp.spawn(process.execPath, args, {
     env,
