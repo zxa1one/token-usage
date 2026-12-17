@@ -20,6 +20,15 @@ enum PersonalEdition {
         }
     }
 
+    @MainActor static func refreshDockIcon() {
+        guard isEnabled,
+              let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+              let url = Bundle.main.resourceURL?.appendingPathComponent(name),
+              let image = NSImage(contentsOf: url) else { return }
+        NSApp.applicationIconImage = image
+        NSApp.dockTile.display()
+    }
+
     static func icon(size: CGFloat) -> NSImage? {
         guard let url = Bundle.main.url(forResource: "TokenUsageIcon", withExtension: "png"),
               let image = NSImage(contentsOf: url) else { return nil }

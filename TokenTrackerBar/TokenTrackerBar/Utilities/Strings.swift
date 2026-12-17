@@ -35,6 +35,8 @@ enum Strings {
     static var menuPopoverDone: String { t("Done", "完成", "完成", "完了", "완료") }
     static var liveTasks: String { t("Live tasks", "实时任务", "即時任務", "リアルタイムタスク", "실시간 작업") }
     static var menuPopoverCompanion: String { t("Companion", "顶部宠物", "頂部寵物", "上部のペット", "상단 펫") }
+    static var menuPopoverMinuteChart: String { t("Codex · last minute chart", "Codex 近一分钟柱状图", "Codex 近一分鐘長條圖", "Codex 直近1分のグラフ", "Codex 최근 1분 차트") }
+    static var quotaResetColumn: String { t("Reset", "重置", "重設", "リセット", "초기화") }
     static var menuPopoverSummary: String { t("Usage Summary", "用量摘要", "用量摘要", "使用量の概要", "사용량 요약") }
     static var personalDinosaur: String { t("Pixel Dinosaur", "像素小恐龙", "像素小恐龍", "ドット絵の恐竜", "픽셀 공룡") }
     static var serverUnavailable: String { t("Server Unavailable", "服务器不可用", "伺服器不可用", "サーバーを利用できません", "서버를 사용할 수 없음") }

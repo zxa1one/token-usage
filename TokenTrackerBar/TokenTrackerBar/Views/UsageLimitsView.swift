@@ -19,11 +19,11 @@ struct UsageLimitsView: View {
     let limits: UsageLimitsResponse?
     var subscriptions: [SubscriptionRecord] = []
 
-    private static let rowColumnSpacing: CGFloat = 5
-    private static let percentColumnWidth: CGFloat = 34
+    private static let rowColumnSpacing: CGFloat = 8
+    private static let percentColumnWidth: CGFloat = 42
     /// Floor for the trailing reset column; it grows with the widest reset
     /// label (see `resetColumnWidth`) but never gets narrower than this.
-    private static let relativeResetColumnWidth: CGFloat = 24
+    private static let relativeResetColumnWidth: CGFloat = 40
     /// Upper bound for the shared label column. A label past it truncates with
     /// an ellipsis (full text stays in the row tooltip) instead of squeezing
     /// every row's bar — model + plan names can run well past this width.
@@ -86,11 +86,19 @@ struct UsageLimitsView: View {
             // `visibleGroups` then carries subscription-only sections.
             if hasAnyAvailable(limits) || !visibleGroups.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "\(Strings.usageLimitsTitle) · \(displayModeTitle)") {
+                    HStack(spacing: Self.rowColumnSpacing) {
+                        Text(Strings.usageLimitsTitle)
+                            .font(.system(size: 13, weight: .semibold))
                         SettingsGearButton(isPresented: $showSettings) {
                             LimitsSettingsView(store: settings)
                         }
+                        Spacer()
+                        Text(displayModeTitle)
+                        Text(Strings.quotaResetColumn)
+                            .frame(width: effectiveResetColumnWidth, alignment: .trailing)
                     }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
 
                     if visibleGroups.isEmpty {
                         // Missing quota content does not mean the user hid it.
@@ -351,15 +359,14 @@ struct UsageLimitsView: View {
         )
         let updatedAt = resetDate(iso: updatedAtISO ?? limits?.fetchedAt)
         let retryAt = resetDate(iso: retryAtISO)
-        let section = VStack(alignment: .leading, spacing: 5) {
+        let section = VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 5) {
                 if let assetName {
                     brandIcon(assetName)
-                        .frame(width: 14, height: 14)
+                        .frame(width: 17, height: 17)
                 }
                 Text(title)
-                    .font(.system(.caption, design: .default))
-                    .modifier(FontWeightModifier(weight: .medium))
+                    .font(.system(size: 13, weight: .semibold))
                 if let sub = subscription {
                     subscriptionBadge(sub)
                 }
@@ -370,7 +377,7 @@ struct UsageLimitsView: View {
                 }
                 Spacer()
             }
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
                 ForEach(specs) { spec in
                     // The per-product split is detail: it shows only while this
                     // provider is clicked open; otherwise the bar is the whole pool.
@@ -721,7 +728,7 @@ struct UsageLimitsView: View {
     /// text stays reachable through the hover tooltip.
     private func rowLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(.caption, design: .default))
+            .font(.system(size: 12))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             // Unmeasured first pass renders at natural width (as if fixedSize);
@@ -731,7 +738,7 @@ struct UsageLimitsView: View {
             .frame(width: labelColumnWidth > 0 ? min(labelColumnWidth, Self.labelColumnMaxWidth) : nil, alignment: .leading)
             .background(alignment: .topLeading) {
                 Text(text)
-                    .font(.system(.caption, design: .default))
+                    .font(.system(size: 12))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .opacity(0)
@@ -802,16 +809,16 @@ struct UsageLimitsView: View {
             .animation(reduceMotion ? .none : .easeOut(duration: 0.5), value: displayValue)
 
             Text(displayPercentLabel(displayValue))
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                .foregroundStyle(.primary)
                 .lineLimit(1)
                 .frame(width: Self.percentColumnWidth, alignment: .trailing)
 
             if let reset {
                 Text(reset)
-                    .font(.system(.caption2, design: .default))
+                    .font(.system(size: 12))
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     // Never wrap: the column grows to the widest reset label,
                     // so a long "已过期" stays on one line instead of raising
@@ -821,6 +828,8 @@ struct UsageLimitsView: View {
                         Color.clear.preference(key: LimitResetWidthKey.self, value: proxy.size.width)
                     })
                     .frame(width: resetColumnWidth > 0 ? effectiveResetColumnWidth : nil, alignment: .trailing)
+            } else {
+                Color.clear.frame(width: effectiveResetColumnWidth, height: 1)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -895,13 +904,13 @@ struct UsageLimitsView: View {
                 )
 
                 Text(percentLabel)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .frame(width: Self.percentColumnWidth, alignment: .trailing)
 
                 Text(remaining)
-                    .font(.system(.caption2, design: .default))
+                    .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(view.expired ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tertiary))
                     .lineLimit(1)

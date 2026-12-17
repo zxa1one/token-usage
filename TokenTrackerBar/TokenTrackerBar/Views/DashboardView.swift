@@ -14,13 +14,13 @@ struct DashboardView: View {
     @State private var reportHeight: CGFloat?
 
     private var showsReportSections: Bool {
-        live || MenuBarPopoverSection.allCases.contains { $0 != .companion && $0 != .tasks && shows($0) }
+        live || MenuBarPopoverSection.allCases.contains { $0 != .companion && $0 != .tasks && $0 != .minuteChart && shows($0) }
     }
 
     private var preferredHeight: CGFloat {
         guard PersonalEdition.isEnabled else { return maximumHeight }
-        if editingContents { return min(maximumHeight, 278) }
-        let chromeHeight: CGFloat = shows(.companion) ? 87 : 41
+        if editingContents { return min(maximumHeight, monitor.history.isEmpty ? 364 : 408) }
+        let chromeHeight: CGFloat = shows(.companion) ? 105 : 41
         let reportReady = serverManager.isServerRunning &&
             (viewModel.summary != nil || (!viewModel.isSyncing && !viewModel.isLoading))
         if !reportReady { return min(maximumHeight, chromeHeight + 156) }
@@ -38,11 +38,7 @@ struct DashboardView: View {
                 contentOptions
             } else {
                 if shows(.companion) {
-                    if PersonalEdition.isEnabled {
-                        LiveHeader { Task { await viewModel.syncThenLoad() } }
-                    } else {
-                        ClawdCompanionView(viewModel: viewModel)
-                    }
+                    ClawdCompanionView(viewModel: viewModel, taskPose: monitor.pose)
                 }
                 report
             }
@@ -134,6 +130,9 @@ struct DashboardView: View {
                 totalCost: viewModel.totalCost
             )
         }
+        if live && shows(.minuteChart), let metrics = viewModel.todaySummary?.routeMetrics {
+            MinuteUsageChart(metrics: metrics)
+        }
         if shows(.limits) {
             UsageLimitsView(limits: viewModel.usageLimits, subscriptions: viewModel.subscriptions)
         }
@@ -156,24 +155,35 @@ struct DashboardView: View {
 
     private var contentOptions: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(Strings.menuPopoverContent)
-                    .font(.headline)
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(height: 30)
                     .accessibilityAddTraits(.isHeader)
 
                 ForEach(MenuBarPopoverSection.allCases, id: \.self) { section in
-                    Toggle(section.title, isOn: Binding(
-                        get: { displayPreferences.isVisible(section) },
-                        set: { visible in
-                            displayPreferences.setVisible(visible, for: section)
-                            NativeBridge.shared.pushSettings()
-                        }
-                    ))
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
+                    if section == .summary || section == .activity {
+                        Divider().padding(.vertical, 4)
+                    }
+                    HStack {
+                        Text(section.title).accessibilityHidden(true)
+                        Spacer()
+                        Toggle(section.title, isOn: Binding(
+                            get: { displayPreferences.isVisible(section) },
+                            set: { visible in
+                                displayPreferences.setVisible(visible, for: section)
+                                NativeBridge.shared.pushSettings()
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+                    .font(.system(size: 13))
+                    .frame(height: 32)
                 }
                 if PersonalEdition.isEnabled && !monitor.history.isEmpty {
-                    Divider()
+                    Divider().padding(.vertical, 8)
                     DisclosureGroup(NativeLocalization.usesChinese ? "最近任务" : "Recent tasks") {
                         ForEach(monitor.history) { task in
                             Button { task.open() } label: {
@@ -190,7 +200,7 @@ struct DashboardView: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 14)
+            .padding(.vertical, 9)
         }
     }
 

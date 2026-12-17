@@ -18,7 +18,7 @@ struct FooterView: View {
                     Image(systemName: "macwindow")
                     Text(Strings.openDashboard)
                 }
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .modifier(FontWeightModifier(weight: .medium))
                     .foregroundStyle(hoveringDashboard ? .primary : Color.accentColor)
                     .scaleEffect(hoveringDashboard ? 1.03 : 1.0)
@@ -37,7 +37,7 @@ struct FooterView: View {
             if let contentOptionsTitle, let onContentOptions {
                 Button(action: onContentOptions) {
                     Label(contentOptionsTitle, systemImage: "slider.horizontal.3")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .frame(minHeight: 28)
                         .contentShape(Rectangle())
                 }
@@ -54,7 +54,7 @@ struct FooterView: View {
                     Image(systemName: "power")
                     Text(Strings.quitButton)
                 }
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .foregroundStyle(hoveringQuit ? .primary : .secondary)
                     .scaleEffect(hoveringQuit ? 1.03 : 1.0)
                     .animation(.easeOut(duration: 0.12), value: hoveringQuit)

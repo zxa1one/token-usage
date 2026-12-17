@@ -5,6 +5,7 @@ enum MenuBarPopoverSection: String, CaseIterable {
     case companion
     case tasks
     case summary
+    case minuteChart
     case limits
     case activity
     case trend
@@ -17,6 +18,7 @@ enum MenuBarPopoverSection: String, CaseIterable {
         case .companion: return Strings.menuPopoverCompanion
         case .tasks: return Strings.liveTasks
         case .summary: return Strings.menuPopoverSummary
+        case .minuteChart: return Strings.menuPopoverMinuteChart
         case .limits: return Strings.usageLimitsTitle
         case .activity: return Strings.activityTitle
         case .trend: return Strings.trendTitle
@@ -29,6 +31,7 @@ enum MenuBarPopoverSection: String, CaseIterable {
 final class MenuBarPopoverPreferences: ObservableObject {
     static let shared = MenuBarPopoverPreferences()
     private static let defaultsKey = "TokenUsageHiddenPopoverSections"
+    private static let chartKey = MenuBarPopoverSection.minuteChart.settingKey
 
     enum Surface: String, CaseIterable { case standard, solid, glass }
     @Published var surface: Surface {
@@ -50,7 +53,9 @@ final class MenuBarPopoverPreferences: ObservableObject {
         surface = Surface(rawValue: defaults.string(forKey: "TokenUsageSurface") ?? "") ?? .glass
         hiddenClients = Set(defaults.stringArray(forKey: "TokenUsageHiddenClients") ?? [])
         let hidden = defaults.stringArray(forKey: Self.defaultsKey) ?? []
-        hiddenSections = Set(hidden.compactMap(MenuBarPopoverSection.init(rawValue:)))
+        var sections = Set(hidden.compactMap(MenuBarPopoverSection.init(rawValue:)))
+        if !defaults.bool(forKey: Self.chartKey) { sections.insert(.minuteChart) }
+        hiddenSections = sections
     }
 
     func isVisible(_ section: MenuBarPopoverSection) -> Bool {
@@ -65,7 +70,8 @@ final class MenuBarPopoverPreferences: ObservableObject {
         } else {
             hidden.insert(section)
         }
-        defaults.set(hidden.map(\.rawValue).sorted(), forKey: Self.defaultsKey)
+        if section == .minuteChart { defaults.set(visible, forKey: Self.chartKey) }
+        defaults.set(hidden.subtracting([.minuteChart]).map(\.rawValue).sorted(), forKey: Self.defaultsKey)
         hiddenSections = hidden
     }
 }

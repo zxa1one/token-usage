@@ -60,17 +60,21 @@ for size in 16 32 128 256 512; do
   sips -z "$size" "$size" "$icon" --out "$iconset/icon_${size}x${size}.png" >/dev/null
   sips -z "$pixels" "$pixels" "$icon" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
-iconutil -c icns "$iconset" -o "$resources/TokenUsage.icns"
+# Change the resource name when the artwork changes so Launch Services refreshes cached icons.
+icon_name="TokenUsage-$(shasum -a 256 "$icon" | cut -c1-12).icns"
+iconutil -c icns "$iconset" -o "$resources/$icon_name"
+rm -f "$resources/TokenUsage.icns"
 
 plist="$app/Contents/Info.plist"
 plutil -replace CFBundleDisplayName -string 'Token usage' "$plist"
 plutil -replace CFBundleName -string 'Token usage' "$plist"
 plutil -replace TokenUsagePersonalEdition -bool YES "$plist"
-plutil -replace CFBundleVersion -string 15 "$plist"
+plutil -replace CFBundleVersion -string 16 "$plist"
 plutil -replace LSMinimumSystemVersionByArchitecture -xml '<dict><key>arm64</key><string>12.0</string><key>x86_64</key><string>13.0</string></dict>' "$plist"
 # Resolve the personal ICNS instead of the upstream app icon in Assets.car.
 if plutil -extract CFBundleIconName raw "$plist" >/dev/null 2>&1; then plutil -remove CFBundleIconName "$plist"; fi
-plutil -replace CFBundleIconFile -string 'TokenUsage.icns' "$plist"
+plutil -replace CFBundleIconFile -string "$icon_name" "$plist"
+touch "$app"
 codesign -d --entitlements :- "$original" > "$stage/app-entitlements.plist" 2>/dev/null
 codesign --force --sign - --entitlements "$stage/app-entitlements.plist" "$app"
 codesign --verify --deep --strict "$app"

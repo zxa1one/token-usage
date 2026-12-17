@@ -51,6 +51,7 @@ final class DashboardPresentationCoordinator {
             switch command {
             case .useRegularActivationPolicy:
                 NSApp.setActivationPolicy(.regular)
+                PersonalEdition.refreshDockIcon()
             case .useAccessoryActivationPolicy:
                 NSApp.setActivationPolicy(.accessory)
             case .showDashboardWindow:

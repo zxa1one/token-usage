@@ -11,6 +11,9 @@ struct ClawdCompanionView: View {
 
     @ObservedObject var viewModel: DashboardViewModel
     var layout: Layout = .dashboard
+    var taskPose: String = "idle"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var liveHeader: Bool { layout == .dashboard && PersonalEdition.isEnabled }
     /// Floating desktop pet only — wired up by `DesktopPetWindowController`.
     var onRequestDashboard: (() -> Void)? = nil
     var onClosePet: (() -> Void)? = nil
@@ -57,7 +60,7 @@ struct ClawdCompanionView: View {
     @State private var blinkTask: Task<Void, Never>? = nil
     @State private var idleVariantTask: Task<Void, Never>? = nil
 
-    private let px: CGFloat = 4.0
+    private var px: CGFloat { liveHeader ? 3.25 : 4 }
     private let syncSpinPeriod: TimeInterval = 0.8
     /// Liquid Glass and its shadow paint outside the bubble's layout bounds. Reserve
     /// that optical area inside the measured SwiftUI hierarchy so the NSPanel grows
@@ -142,7 +145,11 @@ struct ClawdCompanionView: View {
                     hoverSide = .none
                     hoverDirectionIndex = nil
                 }))
+                .contentShape(Rectangle())
                 .onTapGesture { handleTap() }
+                .accessibilityLabel("Claw")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { handleTap() }
 
             bubbleView
                 .id("quip-\(quipIndex)")
@@ -151,10 +158,21 @@ struct ClawdCompanionView: View {
             Spacer(minLength: 0)
 
             syncButton
+            if liveHeader {
+                Button { DashboardWindowController.shared.showPage(at: "/widgets") } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .pointingHandCursor()
+                .accessibilityLabel(Strings.menuSettings)
+            }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom,-8)
+        .padding(.top, liveHeader ? 0 : 16)
+        .padding(.bottom, liveHeader ? 0 : -8)
+        .frame(height: liveHeader ? 64 : nil)
     }
 
     /// Standalone desktop pet: enlarged sprite with a hover/tap bubble floating above it.
@@ -382,7 +400,7 @@ struct ClawdCompanionView: View {
             paused: !syncSpinActive || !viewModel.isPopoverVisible
         )) { timeline in
             Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.system(size: 11))
+                .font(.system(size: liveHeader ? 14 : 11))
                 .foregroundStyle(viewModel.isSyncing ? .tertiary : (hoveringSync ? .primary : .secondary))
                 .rotationEffect(.degrees(syncRotationDegrees(at: timeline.date)))
                 .scaleEffect(hoveringSync && !viewModel.isSyncing ? 1.15 : 1.0)
@@ -515,7 +533,7 @@ struct ClawdCompanionView: View {
     }
 
     private var activeCharacter: PetCharacter {
-        characterStore.character
+        liveHeader ? .clawd : characterStore.character
     }
 
     private func updateLookDirection(at location: CGPoint, in size: CGSize) {
@@ -581,7 +599,7 @@ struct ClawdCompanionView: View {
     }
 
     private var characterTimelinePaused: Bool {
-        CompanionAnimationPolicy.shouldPauseTimeline(
+        reduceMotion || CompanionAnimationPolicy.shouldPauseTimeline(
             surface: animationSurface,
             isPopoverVisible: viewModel.isPopoverVisible,
             isFloatingPetVisible: petState.isWindowVisible,
@@ -590,7 +608,7 @@ struct ClawdCompanionView: View {
     }
 
     private var isCharacterTimelineVisible: Bool {
-        CompanionAnimationPolicy.isVisible(
+        !reduceMotion && CompanionAnimationPolicy.isVisible(
             surface: animationSurface,
             isPopoverVisible: viewModel.isPopoverVisible,
             isFloatingPetVisible: petState.isWindowVisible
@@ -1322,6 +1340,18 @@ struct ClawdCompanionView: View {
         // 0. Tap override (temporary animation) — explicit interaction wins.
         if let override = tapOverrideState { return override }
 
+        if liveHeader {
+            switch taskPose {
+            case "thinking": return .workingThinking
+            case "running": return .workingTyping
+            case "waiting": return .miniAlert
+            case "completed": return .happy
+            case "failed": return .error
+            case "sleeping": return .sleeping
+            default: break
+            }
+        }
+
         // 1. Resolve raw state
         let rawState: ClawdState = {
             if !viewModel.serverOnline { return .disconnected }
@@ -1823,6 +1853,14 @@ struct ClawdCompanionView: View {
     @State private var tapAnimIndex = 0
 
     private func handleTap() {
+        if liveHeader {
+            modelStatusTask?.cancel()
+            modelStatusText = nil
+        }
+        if reduceMotion {
+            quipIndex += 1
+            return
+        }
         withAnimation(.easeInOut(duration: 0.25)) { quipIndex += 1 }
 
         // Physical reaction (jump/wiggle/flip via ActionModifier)

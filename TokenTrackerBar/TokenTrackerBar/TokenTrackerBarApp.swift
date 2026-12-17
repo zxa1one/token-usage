@@ -145,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        PersonalEdition.refreshDockIcon()
         removeLegacyAppBundleIfNeeded()
         NativeLocalization.synchronizeSharedPreference()
 
