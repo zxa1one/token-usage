@@ -1,3 +1,4 @@
+import { ProviderIcon } from "../ui/dashboard/components/ProviderIcon.jsx";
 import { RouteTray } from "../components/RouteUsage.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Download, Monitor } from "lucide-react";
@@ -253,6 +254,8 @@ function UsageLimitsWidgetPreview() {
 /* ---------- Menu bar display configurator ---------- */
 
 function previewValueFor(item) {
+  if (item.id === "taskCount") return "2";
+  if (item.id === "taskDuration") return "03:26";
   const example = { routeModel: "GPT", routeRate: "26K/m", routeChannel: "Zrouter", routeBalance: "$24.00", routeCost: "$1.20" };
   if (example[item.id]) return example[item.id];
   switch (item.category) {
@@ -271,6 +274,8 @@ function metricLabel(id, fallback) {
   switch (id) {
     case MENU_BAR_NONE_ID:
       return copy("menubar.metric.none");
+    case "taskCount": return copy("monitor.count");
+    case "taskDuration": return copy("monitor.duration");
     case "routeModel":
     case "routeRate":
     case "routeBalance":
@@ -326,7 +331,7 @@ function fillTwoSlots(ids, availableItems) {
  * Dark pill on a neutral wallpaper-style backdrop. When `showStats` is off,
  * only the icon is shown (matches the native fallback behavior).
  */
-function MenuBarPreview({ slotConfigs, showStats }) {
+function MenuBarPreview({ slotConfigs, showStats, iconStyle }) {
   return (
     <div className="flex justify-center rounded-xl bg-gradient-to-b from-oai-gray-100 to-oai-gray-200 px-6 py-8 dark:from-oai-gray-950/80 dark:to-oai-gray-900/80">
       <div
@@ -338,14 +343,18 @@ function MenuBarPreview({ slotConfigs, showStats }) {
             between them. Character is sized to read like a real macOS
             menu-bar glyph rather than a hero illustration. */}
         <div className="flex items-center pl-2 pr-1 py-2.5">
-          <img
-            src="/clawd/mini/idle-tight.svg"
-            alt=""
-            aria-hidden="true"
-            className="block shrink-0"
-            style={{ height: 22, width: "auto" }}
-            draggable="false"
-          />
+          {PERSONAL_DASHBOARD ? (
+            <span className={cn("tt-claw", iconStyle === "clawd" ? "tt-claw-preview" : "text-white")} aria-hidden="true" />
+          ) : (
+            <img
+              src="/clawd/mini/idle-tight.svg"
+              alt=""
+              aria-hidden="true"
+              className="block shrink-0"
+              style={{ height: 22, width: "auto" }}
+              draggable="false"
+            />
+          )}
         </div>
         {showStats
           ? slotConfigs
@@ -431,6 +440,70 @@ function MenuBarSelectRow({ label, hint, value, options, disabled, onChange }) {
   );
 }
 
+function MonitorControls({ settings, setSetting }) {
+  const [expanded, setExpanded] = useState(false);
+  const clients = settings.monitorClients;
+  const hasMoreClients = clients.length > 8;
+  const styles = { standard: copy("monitor.standard"), solid: copy("monitor.solid"), glass: copy("monitor.glass") };
+  const alerts = {
+    waiting: copy("monitor.waiting"),
+    failed: copy("monitor.failed"),
+    completed: copy("monitor.completed"),
+    balance: copy("monitor.balance"),
+    stalled: copy("monitor.stalled"),
+  };
+  return (
+    <div className="mt-5 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-medium">{copy("monitor.surface")}</h3>
+          <p className="mt-1 text-xs text-oai-gray-500 dark:text-oai-gray-400">{copy("monitor.system")}</p>
+        </div>
+        <div className="flex rounded-lg bg-oai-gray-100 p-1 dark:bg-oai-gray-800" role="group" aria-label={copy("monitor.surface")}>
+          {Object.keys(styles).map((value) => (
+            <button key={value} type="button" aria-pressed={settings.monitorSurface === value}
+              onClick={() => setSetting("monitorSurface", value)}
+              className="rounded-md px-4 py-1.5 text-xs font-medium aria-pressed:bg-white aria-pressed:shadow-sm dark:aria-pressed:bg-oai-gray-600">
+              {styles[value]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="border-t border-oai-gray-100 pt-4 dark:border-oai-gray-800">
+        <h3 className="text-sm font-medium">{copy("monitor.clients")}</h3>
+        <p className="mb-2 mt-1 text-xs text-oai-gray-500 dark:text-oai-gray-400">{copy("monitor.hint")}</p>
+        <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+          {clients.slice(0, expanded ? clients.length : 8).map(({ id, name }) => {
+            const key = "monitorClient." + id;
+            return (
+              <div key={id} className="flex items-center gap-2.5 py-2.5 text-sm">
+                <ProviderIcon provider={id} size={20} />
+                <span className="flex-1">{name}</span>
+                <ToggleSwitch ariaLabel={name} checked={settings[key] !== false}
+                  onChange={() => setSetting(key, settings[key] === false)} />
+              </div>
+            );
+          })}
+        </div>
+        {hasMoreClients && (
+          <button type="button" className="mt-2 text-xs font-medium text-oai-gray-500 hover:underline dark:text-oai-gray-400"
+            aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? copy("monitor.less") : copy("monitor.more")}
+          </button>
+        )}
+      </div>
+      <details className="rounded-xl border border-oai-gray-200 px-4 dark:border-oai-gray-700">
+        <summary className="cursor-pointer py-3 text-sm font-medium">{copy("monitor.alerts")}</summary>
+        {Object.entries(alerts).map(([id, label]) => {
+          const key = "monitorAlert." + id;
+          return <MenuBarToggleRow key={id} label={label} checked={!!settings[key]}
+            onChange={() => setSetting(key, !settings[key])} />;
+        })}
+      </details>
+    </div>
+  );
+}
+
 function MenuBarDisplayCard() {
   const { available, settings, setSetting } = useNativeSettings();
   const popoverOptions = Array.isArray(settings?.menuBarPopoverOptions) ? settings.menuBarPopoverOptions : [];
@@ -482,8 +555,8 @@ function MenuBarDisplayCard() {
   });
 
   const iconOptions = [
-    ...(PERSONAL_DASHBOARD ? [{ value: "dinosaur", label: copy("settings.menubar.iconStyle.dinosaur") }] : []),
     { value: "clawd", label: copy("settings.menubar.iconStyle.clawd") },
+    ...(PERSONAL_DASHBOARD ? [{ value: "dinosaur", label: copy("settings.menubar.iconStyle.dinosaur") }] : []),
     { value: "bot", label: copy("settings.menubar.iconStyle.bot") },
     { value: "cat", label: copy("settings.menubar.iconStyle.cat") },
     { value: "pet", label: copy("settings.menubar.iconStyle.pet") },
@@ -497,7 +570,9 @@ function MenuBarDisplayCard() {
 
   return (
     <article className="rounded-xl border border-oai-gray-200 bg-white p-5 transition-colors duration-200 dark:border-oai-gray-800 dark:bg-oai-gray-900 sm:p-6">
-      <MenuBarPreview slotConfigs={slotConfigs} showStats={showStats} />
+      <MenuBarPreview slotConfigs={slotConfigs} showStats={showStats} iconStyle={iconStyle} />
+
+      {Array.isArray(settings?.monitorClients) && <MonitorControls settings={settings} setSetting={setSetting} />}
 
       {popoverOptions.length ? (
         <details className="mt-5 rounded-xl border border-oai-gray-200 px-4 dark:border-oai-gray-700">

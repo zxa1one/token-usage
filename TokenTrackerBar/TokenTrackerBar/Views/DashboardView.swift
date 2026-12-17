@@ -7,17 +7,20 @@ struct DashboardView: View {
     var onHeightChange: (CGFloat) -> Void
     @ObservedObject private var localization = LocalizationObserver.shared
     @ObservedObject private var displayPreferences = MenuBarPopoverPreferences.shared
+    @ObservedObject private var monitor = LiveMonitor.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var live: Bool { PersonalEdition.isEnabled && shows(.tasks) && !monitor.tasks.isEmpty }
     @State private var editingContents = false
     @State private var reportHeight: CGFloat?
 
     private var showsReportSections: Bool {
-        MenuBarPopoverSection.allCases.contains { $0 != .companion && shows($0) }
+        live || MenuBarPopoverSection.allCases.contains { $0 != .companion && $0 != .tasks && shows($0) }
     }
 
     private var preferredHeight: CGFloat {
         guard PersonalEdition.isEnabled else { return maximumHeight }
         if editingContents { return min(maximumHeight, 278) }
-        let chromeHeight: CGFloat = shows(.companion) ? 113 : 41
+        let chromeHeight: CGFloat = shows(.companion) ? 87 : 41
         let reportReady = serverManager.isServerRunning &&
             (viewModel.summary != nil || (!viewModel.isSyncing && !viewModel.isLoading))
         if !reportReady { return min(maximumHeight, chromeHeight + 156) }
@@ -35,7 +38,11 @@ struct DashboardView: View {
                 contentOptions
             } else {
                 if shows(.companion) {
-                    ClawdCompanionView(viewModel: viewModel)
+                    if PersonalEdition.isEnabled {
+                        LiveHeader { Task { await viewModel.syncThenLoad() } }
+                    } else {
+                        ClawdCompanionView(viewModel: viewModel)
+                    }
                 }
                 report
             }
@@ -49,7 +56,8 @@ struct DashboardView: View {
             )
         }
         .frame(height: preferredHeight)
-        .modifier(PopoverSurfaceBackground())
+        .modifier(PopoverSurfaceBackground(surface: PersonalEdition.isEnabled ? displayPreferences.surface : .glass))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: live)
         .onAppear { onHeightChange(preferredHeight) }
         .onChange(of: preferredHeight, perform: onHeightChange)
         .onChange(of: viewModel.isPopoverVisible) { visible in
@@ -108,7 +116,13 @@ struct DashboardView: View {
 
     @ViewBuilder
     private var usageSections: some View {
-        if shows(.summary) {
+        if live {
+            LiveTasksView(tasks: monitor.tasks).transition(.opacity)
+        }
+        if live && shows(.summary) {
+            LiveSummary(tokens: TokenFormatter.formatCompact(viewModel.todayTokens),
+                        cost: viewModel.todayCost, metrics: viewModel.todaySummary?.routeMetrics ?? [:])
+        } else if shows(.summary) {
             SummaryCardsView(
                 todayTokens: viewModel.todayTokens,
                 todayCost: viewModel.todayCost,
@@ -158,6 +172,22 @@ struct DashboardView: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                 }
+                if PersonalEdition.isEnabled && !monitor.history.isEmpty {
+                    Divider()
+                    DisclosureGroup(NativeLocalization.usesChinese ? "最近任务" : "Recent tasks") {
+                        ForEach(monitor.history) { task in
+                            Button { task.open() } label: {
+                                HStack {
+                                    Text(task.name).bold()
+                                    Text(task.project ?? "").lineLimit(1)
+                                    Spacer()
+                                    if task.tokens > 0 { Text(TokenFormatter.formatCompact(task.tokens)) }
+                                    Text(task.updatedAt, style: .time)
+                                }.font(.caption).padding(.vertical, 3)
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
@@ -206,11 +236,17 @@ private struct UsageReportHeightKey: PreferenceKey {
 /// content over `NSGlassEffectView` — see `StatusBarController.setupPopover`). Older
 /// systems keep the classic `.regularMaterial`.
 private struct PopoverSurfaceBackground: ViewModifier {
+    let surface: MenuBarPopoverPreferences.Surface
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
+        if surface == .solid || reduceTransparency {
+            content.background(Color(nsColor: .windowBackgroundColor))
+        } else if surface == .standard {
+            content.background(.ultraThinMaterial)
+        } else if #available(macOS 26, *) {
             content
         } else {
-            content.background(.regularMaterial)
+            content.background(.ultraThinMaterial)
         }
     }
 }

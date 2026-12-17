@@ -41,8 +41,16 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
-          function Write-PersonalIcon([string]$sourcePath, [string]$iconPath) {
+          function Write-PersonalIcon([string]$sourcePath, [string]$iconPath, [switch]$BlackGlyph) {
             $source = [Drawing.Image]::FromFile((Resolve-Path $sourcePath))
+            if ($BlackGlyph) {
+              for ($y = 0; $y -lt $source.Height; $y++) {
+                for ($x = 0; $x -lt $source.Width; $x++) {
+                  $alpha = $source.GetPixel($x, $y).A
+                  $source.SetPixel($x, $y, [Drawing.Color]::FromArgb($alpha, 0, 0, 0))
+                }
+              }
+            }
             $frames = @()
             foreach ($size in @(16,24,32,48,64,128,256)) {
               $bitmap = [Drawing.Bitmap]::new($size, $size)
@@ -74,7 +82,7 @@ jobs:
           $iconDir = "TokenTrackerWin/assets"
           Write-PersonalIcon "dashboard/public/token-usage-icon.png" "$iconDir/trayicon.ico"
           Write-PersonalIcon "assets/token-usage-tray-icon.png" "$iconDir/tray-mascot-onDark.ico"
-          Copy-Item "$iconDir/tray-mascot-onDark.ico" "$iconDir/tray-mascot-onLight.ico" -Force
+          Write-PersonalIcon "assets/token-usage-tray-icon.png" "$iconDir/tray-mascot-onLight.ico" -BlackGlyph
 
       - name: Test Windows host and build self-contained executable
         shell: pwsh

@@ -3,6 +3,7 @@ import Foundation
 
 enum MenuBarPopoverSection: String, CaseIterable {
     case companion
+    case tasks
     case summary
     case limits
     case activity
@@ -14,6 +15,7 @@ enum MenuBarPopoverSection: String, CaseIterable {
     var title: String {
         switch self {
         case .companion: return Strings.menuPopoverCompanion
+        case .tasks: return Strings.liveTasks
         case .summary: return Strings.menuPopoverSummary
         case .limits: return Strings.usageLimitsTitle
         case .activity: return Strings.activityTitle
@@ -28,11 +30,25 @@ final class MenuBarPopoverPreferences: ObservableObject {
     static let shared = MenuBarPopoverPreferences()
     private static let defaultsKey = "TokenUsageHiddenPopoverSections"
 
+    enum Surface: String, CaseIterable { case standard, solid, glass }
+    @Published var surface: Surface {
+        didSet { defaults.set(surface.rawValue, forKey: "TokenUsageSurface") }
+    }
+    static let extraClients = ["zxacode": "ZXA Code"]
+    @Published private(set) var hiddenClients: Set<String>
+    func setClient(_ id: String, visible: Bool) {
+        guard Self.extraClients[id] != nil else { return }
+        if visible { hiddenClients.remove(id) } else { hiddenClients.insert(id) }
+        defaults.set(hiddenClients.sorted(), forKey: "TokenUsageHiddenClients")
+    }
+
     private let defaults: UserDefaults
     @Published private(set) var hiddenSections: Set<MenuBarPopoverSection>
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        surface = Surface(rawValue: defaults.string(forKey: "TokenUsageSurface") ?? "") ?? .glass
+        hiddenClients = Set(defaults.stringArray(forKey: "TokenUsageHiddenClients") ?? [])
         let hidden = defaults.stringArray(forKey: Self.defaultsKey) ?? []
         hiddenSections = Set(hidden.compactMap(MenuBarPopoverSection.init(rawValue:)))
     }

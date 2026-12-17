@@ -260,7 +260,7 @@ final class NativeBridge {
         }
     }
 
-    private func postNotification(title: String, body: String, identifier: String?) {
+    func postNotification(title: String, body: String, identifier: String?) {
         let center = UNUserNotificationCenter.current()
         Task {
             let settings = await center.notificationSettings()
@@ -354,6 +354,21 @@ final class NativeBridge {
             "limitsPreferences": limitsSettings.limitsPreferencesPayload,
         ]
         if PersonalEdition.isEnabled {
+            let popover = MenuBarPopoverPreferences.shared
+            for id in LiveMonitor.alerts {
+                payload["monitorAlert." + id] = LiveMonitor.enabled(id)
+            }
+            payload["monitorSurface"] = popover.surface.rawValue
+            let clients = LimitsSettingsStore.displayNames.merging(MenuBarPopoverPreferences.extraClients) { name, _ in name }
+            let ids = ["codex", "claude", "antigravity", "deepseek", "zxacode", "gemini", "cursor", "kimi"]
+            let ordered = ids + limitsSettings.providerOrder.filter { !ids.contains($0) && $0 != "devin" }
+            payload["monitorClients"] = ordered.map { id in
+                ["id": id, "name": id == "deepseek" ? "DeepSeek Harness" : (clients[id] ?? id)]
+            }
+            for id in ordered {
+                payload["monitorClient." + id] = MenuBarPopoverPreferences.extraClients[id] == nil
+                    ? limitsSettings.isVisible(id) : !popover.hiddenClients.contains(id)
+            }
             let sections = MenuBarPopoverSection.allCases
             payload["menuBarPopoverOptions"] = sections.map { ["key": $0.settingKey, "label": $0.title] }
             for section in sections {
@@ -499,6 +514,11 @@ final class NativeBridge {
                 NotificationCenter.default.post(name: .nativeSettingsChanged, object: nil)
                 WidgetCenter.shared.reloadAllTimelines()
             }
+        case "monitorSurface":
+            if PersonalEdition.isEnabled, let raw = value as? String,
+               let style = MenuBarPopoverPreferences.Surface(rawValue: raw) {
+                MenuBarPopoverPreferences.shared.surface = style
+            }
         case "limitsPreferences":
             // Fall through to pushSettings even when the snapshot applies:
             // provider visibility affects the selectable menu-bar metrics, so
@@ -513,6 +533,20 @@ final class NativeBridge {
                 return
             }
         default:
+            if PersonalEdition.isEnabled, let enabled = value as? Bool,
+               LiveMonitor.alerts.contains(where: { key == "monitorAlert." + $0 }) {
+                UserDefaults.standard.set(enabled, forKey: key)
+                if enabled { syncNotificationPermission(requestIfNeeded: true) }
+                NotificationCenter.default.post(name: .nativeSettingsChanged, object: nil)
+            }
+            if PersonalEdition.isEnabled, key.hasPrefix("monitorClient."), let visible = value as? Bool {
+                let id = String(key.dropFirst("monitorClient.".count))
+                if MenuBarPopoverPreferences.extraClients[id] != nil {
+                    MenuBarPopoverPreferences.shared.setClient(id, visible: visible)
+                } else if !LimitsSettingsStore.optInProviders.contains(id) {
+                    LimitsSettingsStore.shared.setProviderVisibilityFromMenu(id, isVisible: visible)
+                }
+            }
             if PersonalEdition.isEnabled, let visible = value as? Bool,
                let section = MenuBarPopoverSection.allCases.first(where: { $0.settingKey == key }) {
                 MenuBarPopoverPreferences.shared.setVisible(visible, for: section)

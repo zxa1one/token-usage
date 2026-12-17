@@ -322,6 +322,13 @@ final class StatusBarController: NSObject {
         }
         queueActivityMonitor.start()
         if PersonalEdition.isEnabled {
+            let live = LiveMonitor.shared
+            live.onChange = { [weak self] in
+                self?.animator?.setTaskPose(LiveMonitor.shared.pose)
+                self?.updateStatsDisplay()
+            }
+            live.onDurationTick = { [weak self] in self?.updateStatsDisplay() }
+            live.start()
             routeMonitor.onSettledActivity = queueActivityMonitor.onSettledActivity
             routeMonitor.start()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
@@ -389,7 +396,10 @@ final class StatusBarController: NSObject {
         // sleeping/idle split for the runner icons)
         viewModel.$todaySummary
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] summary in
+                if PersonalEdition.isEnabled, let low = summary?.routeMetrics?["balanceLow"] {
+                    LiveMonitor.shared.balanceChanged(low == "yes")
+                }
                 self?.refreshAnimatorState()
                 self?.updateStatsDisplay()
             }
@@ -461,7 +471,7 @@ final class StatusBarController: NSObject {
             if canResizeStatusItem {
                 statusItem.length = NSStatusItem.squareLength
             }
-            animator?.applyCurrentState()
+            if let image = animator?.currentImage { button.image = image }
         }
     }
 
@@ -476,6 +486,8 @@ final class StatusBarController: NSObject {
             if let provider = metric.providerKey, hiddenProviders.contains(provider) { return nil }
 
             switch metric {
+            case .taskCount, .taskDuration:
+                return MenuBarDisplayValue(id: id, label: metric.menuLabel, value: LiveMonitor.shared.metric(metric))
             case .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
                 let value = viewModel.todaySummary?.routeMetrics?[id] ?? "—"
                 return MenuBarDisplayValue(id: id, label: metric.menuLabel, value: String(value.prefix(22)))
@@ -715,7 +727,8 @@ final class StatusBarController: NSObject {
                 .font: labelFont,
                 .foregroundColor: labelColor,
             ])
-            let width = ceil(max(value.size().width, label.size().width))
+            let minimum: CGFloat = item.id == "taskDuration" ? 40 : item.id == "taskCount" ? 26 : 0
+            let width = ceil(max(minimum, value.size().width, label.size().width))
             return (value: value, label: label, width: width)
         }
 
@@ -885,6 +898,8 @@ final class StatusBarController: NSObject {
             }
             return
         }
+
+        if PersonalEdition.isEnabled { LiveMonitor.shared.reload() }
 
         // Prefer the status-item button as the positioning view on its own
         // screen so the popover follows the revealed full-screen menu bar

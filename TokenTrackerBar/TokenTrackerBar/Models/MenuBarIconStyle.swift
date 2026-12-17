@@ -19,7 +19,7 @@ enum MenuBarIconStyle: String, CaseIterable {
     /// users who had explicitly disabled animation keep a static icon.
     static func current(defaults: UserDefaults = .standard) -> MenuBarIconStyle {
         if PersonalEdition.isEnabled {
-            return defaults.string(forKey: personalDefaultsKey).flatMap(MenuBarIconStyle.init(rawValue:)) ?? .dinosaur
+            return defaults.string(forKey: personalDefaultsKey).flatMap(MenuBarIconStyle.init(rawValue:)) ?? .clawd
         }
         if let raw = defaults.string(forKey: defaultsKey),
            let style = MenuBarIconStyle(rawValue: raw) {

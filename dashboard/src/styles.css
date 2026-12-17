@@ -1440,7 +1440,36 @@ html.native-windows-app .tt-native-glass-shell aside[data-native-sidebar] {
   --tw-ring-color: var(--tt-cloud-focus);
 }
 
-/* Token usage personal edition: navigation below the title. */
+/* Personal edition: a single navigation row and a transparent, theme-aware mark. */
+.tt-claw-home {
+  position: absolute;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: black;
+}
+.dark .tt-claw-home { color: white; }
+.tt-claw {
+  display: block;
+  width: 36px;
+  height: 36px;
+  background-color: currentColor;
+  mask: url("/token-usage-mark.png?v=claw15") center / contain no-repeat;
+}
+.tt-claw-preview {
+  color: white;
+  animation: tt-claw-step 0.8s steps(2, end) infinite alternate;
+}
+@keyframes tt-claw-step {
+  from { transform: translateY(1px); }
+  to { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-claw-preview { animation: none; }
+}
 .tt-personal-navigation-bar {
   display: flex;
   align-items: center;
@@ -1504,7 +1533,10 @@ button.tt-personal-nav-item { cursor: pointer; }
 .dark .tt-personal-navigation { background: rgb(255 255 255 / 8%); }
 .dark .tt-personal-nav-highlight { background: rgb(255 255 255 / 15%); }
 @media (max-width: 550px) {
-  .tt-personal-navigation-bar { padding-inline: 6px 56px; }
+  .tt-personal-navigation-bar { padding-inline: 42px 48px; }
+  .tt-claw-home { left: 2px; width: 38px; }
+  .tt-claw-home .tt-claw { width: 28px; height: 28px; }
+  .tt-personal-theme { right: 4px; }
   .tt-personal-nav-item { flex-direction: column; gap: 3px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {

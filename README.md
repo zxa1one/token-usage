@@ -1,14 +1,14 @@
 # Token usage
 
-<img src="dashboard/public/token-usage-icon.png" alt="Token usage 红色像素恐龙图标" width="112" />
+<img src="dashboard/public/token-usage-icon.png" alt="Token usage 黑底白色 Claw 图标" width="112" />
 
 Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/TokenTracker/releases/tag/v1.5.41) 修改的个人版，用来在本机查看 AI 工具的 Token 用量、会话和限额。支持 48 款 AI 编码工具（详见[支持的工具](README.zh-CN.md)），并额外原生支持 **ZXA code**。
 
-相比原版，这个版本简化了界面，改用横向导航和红色像素恐龙图标，默认开启个人版构建并关闭云同步与使用统计上报。
+相比原版，这个版本简化了界面，改用横向导航和黑底白色 Claw 图标，默认开启个人版构建并关闭云同步与使用统计上报。
 
 ## 下载与安装
 
-当前版本为 [v1.5.41-personal.13](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.13)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
+当前版本为 [v1.5.41-personal.15](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.15)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
@@ -26,6 +26,15 @@ DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验�
 curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
 bash /tmp/install-token-usage-macos.sh
 ```
+
+## Personal.15 · Live Monitor
+
+- macOS 菜单栏新增实时任务。打开「小组件」，在「显示内容」中开启实时任务，在「显示的 AI」中选择客户端。支持按任务查看状态、项目和耗时，可用时显示本轮 Token 数、模型、渠道和费用。
+- 修复 Preview 14 中 Codex 继续旧会话时任务偶尔消失的问题。直接监听会话文件，并定期检查漏掉的写入。压缩上下文、运行长命令时，任务状态独立于 Token 增量。
+- 等待授权的任务置顶，超过三条可以展开。任务结束后保留 15 秒，随后恢复常规用量视图。支持玻璃、标准和纯色外观。默认开启等待授权和失败通知。
+- macOS 菜单栏使用白色动画 Claw，小窗同步显示动作，支持系统「减少动态效果」。macOS 和 Windows 应用图标改为黑底白色 Claw，主界面采用单行导航，Claw 随界面主题切换黑白。
+
+实时任务依赖本机的会话日志或任务事件。Codex、Claude Code、DeepSeek Harness 可以读取本地记录。ZXA Code 需要提供任务事件才能显示运行状态。选择客户端控制其可见性，可用信息取决于客户端写入的事件。任务快照和最近记录只保存在本机，包含会话标识、项目名和用量等元数据，不保存提示词、命令正文或代码。
 
 ## Personal.13 更新内容
 

@@ -45,7 +45,7 @@ extension UsageLimitsResponse {
             return value
         }
         switch metric {
-        case .todayTokens, .todayCost, .last7dTokens, .totalTokens, .totalCost, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
+        case .todayTokens, .todayCost, .last7dTokens, .totalTokens, .totalCost, .taskCount, .taskDuration, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
             return nil
         case .claude5h:
             return guarded(claude.configured, claude.error, claude.fiveHour?.utilization)

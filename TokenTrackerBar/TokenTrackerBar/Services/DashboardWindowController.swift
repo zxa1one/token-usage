@@ -251,6 +251,9 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
             target = components.url ?? url
         }
         var request = URLRequest(url: target)
+        if PersonalEdition.isEnabled && isLocalDashboardURL(target) {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+        }
         if let profile = NativeQAProfile.current {
             request.setValue(profile.serverChallenge, forHTTPHeaderField: "X-TokenTracker-QA-Challenge")
         }
@@ -644,7 +647,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
         showPage(at: tool.rawValue)
     }
 
-    private func showPage(at path: String) {
+    func showPage(at path: String) {
         DashboardPresentationCoordinator.shared.showDashboard()
         if let url = URL(string: Constants.serverBaseURL + path + "?app=1") {
             loadDashboard(url)

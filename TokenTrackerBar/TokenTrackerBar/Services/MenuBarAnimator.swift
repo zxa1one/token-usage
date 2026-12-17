@@ -47,10 +47,10 @@ final class MenuBarAnimator {
     // scale 1.4pt per SVG unit, character top at SVG y=6
     // canvas: 22x22 (matches menu bar height)
     // x offset: (22 - 15*1.4)/2 = 0.5, y offset: (22 - 9*1.4)/2 = 4.7
-    private let px: CGFloat = 1.54
+    private let px: CGFloat = 1.4
     private let svgYBase: CGFloat = 6
-    private let offsetX: CGFloat = -0.1
-    private let offsetY: CGFloat = 4.07
+    private let offsetX: CGFloat = 0.5
+    private let offsetY: CGFloat = 4.7
     private let canvasSize = NSSize(width: 22, height: 22)
     private let catCanvasSize = NSSize(width: 28, height: 18)
 
@@ -101,12 +101,14 @@ final class MenuBarAnimator {
     func setState(_ newState: State) {
         guard newState != currentState else { return }
         currentState = newState
+        if PersonalEdition.isEnabled && iconStyle == .clawd { return }
         applyCurrentState()
     }
 
     /// The queue file just grew — the AI is actively burning tokens right now.
     /// Runner styles speed up for a sprint window; each new append extends it.
     func noteActivity() {
+        if PersonalEdition.isEnabled && iconStyle == .clawd { return }
         let wasSprinting = isSprinting
         sprintUntil = Date().addingTimeInterval(MenuBarRunnerPace.sprintWindow)
         sprintTimer?.invalidate()
@@ -119,6 +121,14 @@ final class MenuBarAnimator {
         if !wasSprinting { applyCurrentState() }
     }
 
+    private var taskPose = "idle"
+
+    func setTaskPose(_ pose: String) {
+        guard pose != taskPose else { return }
+        taskPose = pose
+        if iconStyle == .clawd { applyCurrentState() }
+    }
+
     func applyCurrentState() {
         frameIndex = 0
         stopAnimation()
@@ -128,7 +138,7 @@ final class MenuBarAnimator {
         case .static:
             setButtonImage(fallbackIcon)
         case .clawd:
-            applyClawd()
+            if PersonalEdition.isEnabled { applyMonitorPose() } else { applyClawd() }
         case .cat:
             applyCat()
         case .bot:
@@ -158,6 +168,37 @@ final class MenuBarAnimator {
     }
 
     // MARK: - Clawd (procedural pixel character)
+
+    private func applyMonitorPose() {
+        switch taskPose {
+        case "waiting":
+            let alert = buildFrame(eyesClosed: false, yShift: 0, alert: true)
+            if reduceMotion { setButtonImage(alert); return }
+            startAnimation(frames: [alert, buildFrame(eyesClosed: false, yShift: 1, alert: true)], interval: 0.55)
+        case "sleeping":
+            let rest = buildFrame(eyesClosed: true, yShift: 0, resting: true)
+            if reduceMotion { setButtonImage(rest); return }
+            startAnimation(frames: [rest, buildFrame(eyesClosed: true, yShift: -1.5, resting: true)], interval: 1.4)
+        case "failed":
+            setButtonImage(buildFrame(eyesClosed: false, yShift: 0, resting: true))
+        case "running", "thinking":
+            if reduceMotion { setButtonImage(idleFrame); return }
+            let frames = [buildFrame(eyesClosed: false, yShift: 0, step: 1),
+                          buildFrame(eyesClosed: false, yShift: -1, step: -1)]
+            startAnimation(frames: frames, interval: taskPose == "thinking" ? 0.36 : 0.12)
+        case "completed":
+            setButtonImage(reduceMotion ? idleFrame : buildFrame(eyesClosed: false, yShift: -3))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+                guard let self, self.taskPose == "completed", self.iconStyle == .clawd else { return }
+                self.setButtonImage(self.idleFrame)
+            }
+        default:
+            if reduceMotion { setButtonImage(idleFrame); return }
+            let lifted = buildFrame(eyesClosed: false, yShift: -1)
+            startAnimation(frames: [idleFrame, lifted, lifted, idleFrame], interval: 0.5)
+            scheduleNextBlink()
+        }
+    }
 
     private func applyClawd() {
         if reduceMotion {
@@ -296,9 +337,11 @@ final class MenuBarAnimator {
     private func startAnimation(frames: [NSImage], interval: TimeInterval) {
         loopFrames = frames
         tick()
-        animationTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        animationTimer = timer
     }
 
     private func stopAnimation() {
@@ -329,14 +372,19 @@ final class MenuBarAnimator {
     }
 
     private func playBlink() {
-        guard currentState == .idle || currentState == .sleeping,
+        guard (PersonalEdition.isEnabled ? taskPose == "idle" : currentState == .idle || currentState == .sleeping),
               !reduceMotion, iconStyle == .clawd else { return }
+        if PersonalEdition.isEnabled { stopAnimation() }
         setButtonImage(blinkFrame)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self, self.currentState == .idle || self.currentState == .sleeping,
+            guard let self, (PersonalEdition.isEnabled ? self.taskPose == "idle" : self.currentState == .idle || self.currentState == .sleeping),
                   self.iconStyle == .clawd else { return }
-            self.setButtonImage(self.idleFrame)
-            self.scheduleNextBlink()
+            if PersonalEdition.isEnabled {
+                self.applyMonitorPose()
+            } else {
+                self.setButtonImage(self.idleFrame)
+                self.scheduleNextBlink()
+            }
         }
     }
 
@@ -504,23 +552,33 @@ final class MenuBarAnimator {
         )
     }
 
-    private func buildFrame(eyesClosed: Bool, yShift: CGFloat) -> NSImage {
+    private func buildFrame(eyesClosed: Bool, yShift: CGFloat, step: CGFloat = 0, alert: Bool = false, resting: Bool = false) -> NSImage {
         let img = NSImage(size: canvasSize, flipped: true) { [self] _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
 
+            if resting {
+                ctx.translateBy(x: 0, y: 8)
+                ctx.scaleBy(x: 1, y: 0.55)
+            }
+            let ink: NSColor = PersonalEdition.isEnabled ? .white : .black
+            if alert {
+                ink.setFill()
+                NSRect(x: 19, y: 0, width: 2, height: 4).fill()
+                NSRect(x: 19, y: 5, width: 2, height: 2).fill()
+            }
             // Vertical shift for bounce animation
             if yShift != 0 { ctx.translateBy(x: 0, y: yShift) }
 
             // --- Draw body (all parts from clawd-static-base.svg) ---
-            NSColor.black.setFill()
+            ink.setFill()
 
             svgRect(2, 6, 11, 7).fill()     // torso
             svgRect(0, 9, 2, 2).fill()      // left arm
             svgRect(13, 9, 2, 2).fill()     // right arm
-            svgRect(3, 13, 1, 2).fill()     // outer-left-leg
+            svgRect(3 + step, 13, 1, 2).fill()     // outer-left-leg
             svgRect(5, 13, 1, 2).fill()     // inner-left-leg
             svgRect(9, 13, 1, 2).fill()     // inner-right-leg
-            svgRect(11, 13, 1, 2).fill()    // outer-right-leg
+            svgRect(11 + step, 13, 1, 2).fill()    // outer-right-leg
 
             // --- Cut out eyes (transparent holes) unless blinking ---
             if !eyesClosed {
@@ -532,7 +590,7 @@ final class MenuBarAnimator {
 
             return true
         }
-        img.isTemplate = true
+        img.isTemplate = !PersonalEdition.isEnabled
         return img
     }
 

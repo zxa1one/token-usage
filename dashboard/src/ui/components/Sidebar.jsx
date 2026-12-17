@@ -570,6 +570,9 @@ function PersonalTopNavigation({ pathname }) {
   const activeIndex = toolActive ? items.length : items.findIndex(matchesPath);
   return (
     <div className="tt-personal-navigation-bar">
+      <Link className="tt-claw-home" to="/dashboard" aria-label={copy("nav.usage")}>
+        <span className="tt-claw" aria-hidden="true" />
+      </Link>
       <nav
         aria-label={copy("nav.nav_label")}
         className="tt-personal-navigation"
@@ -592,20 +595,6 @@ function PersonalTopNavigation({ pathname }) {
 }
 
 function DashboardTopBar({ open, onOpenDrawer, menuButtonRef }) {
-  if (PERSONAL_DASHBOARD) {
-    return (
-      <header className="flex min-h-[72px] shrink-0 items-center px-5 py-2">
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-3 whitespace-nowrap rounded-sm text-[26px] font-semibold leading-none text-oai-black no-underline transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oai-brand-500 dark:text-oai-white"
-        >
-          <img src="/token-usage-mark.png" alt="" width={56} height={56} className="size-14 shrink-0 object-contain" />
-          <span>{"Token usage"}</span>
-        </Link>
-      </header>
-    );
-  }
-
   return (
     <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-oai-gray-200 px-3 dark:border-oai-gray-800 lg:hidden">
       <div className="lg:hidden">
@@ -712,8 +701,11 @@ export function AppLayout({ children }) {
               !nativeEmbed && "shadow-sm",
             )}
           >
-            <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />
-            {PERSONAL_DASHBOARD && <PersonalTopNavigation pathname={pathname} />}
+            {PERSONAL_DASHBOARD ? (
+              <PersonalTopNavigation pathname={pathname} />
+            ) : (
+              <DashboardTopBar open={drawerOpen} onOpenDrawer={openDrawer} menuButtonRef={menuButtonRef} />
+            )}
             <div
               ref={mainContentRef}
               id="app-main-content"

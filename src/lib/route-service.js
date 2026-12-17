@@ -58,6 +58,7 @@ function createRouteService({ directory, readRows, home = require("node:os").hom
   let fallback;
   let rateTimer;
   let lastScan = 0;
+  const live = require("./live-tasks").createLiveTasks({ home, directory, codexHome });
   let fullScan = 0;
   const watchers = new Map();
 
@@ -70,6 +71,7 @@ function createRouteService({ directory, readRows, home = require("node:os").hom
     const base = await readRows();
     const result = await collect({ directory, home, codexHome, full, rows: base.filter(r => r.source === "codex") });
     const all = [...base.filter(r => r.source !== "codex"), ...result.rows];
+    live.reconcile(result.activity);
     const previousStamp = snapshot?.activity[0]?.stamp;
     const rateExpired = previousStamp && previousStamp + 60000 >= snapshot.updatedAt && previousStamp + 60000 <= Date.now();
     const signature = JSON.stringify(result);
@@ -125,6 +127,7 @@ function createRouteService({ directory, readRows, home = require("node:os").hom
   }
 
   function watch() {
+    live.watch();
     for (const dir of [directory, path.join(home, ".zrouter"), path.join(home, ".cc-switch"),
       path.join(codexHome, "sessions"), path.join(codexHome, "archived_sessions")]) {
       if (watchers.has(dir) || !fs.existsSync(dir)) continue;
@@ -161,6 +164,7 @@ function createRouteService({ directory, readRows, home = require("node:os").hom
   }
 
   function stop() {
+    live.stop();
     stopped = true;
     clearTimeout(timer);
     clearTimeout(rateTimer);
@@ -204,8 +208,16 @@ function createRouteService({ directory, readRows, home = require("node:os").hom
     const balance = [...values, ...snapshot.balances].find(b => !b.error && (b.unlimited || Number.isFinite(b.remaining)));
     const minute = snapshot.activity.filter(e => e.stamp > Date.now() - 60000)
       .reduce((n, entry) => n + entry.tokens, 0);
+    const bins = Array(60).fill(0);
+    const now = Date.now();
+    for (const event of snapshot.activity) {
+      const index = 59 - Math.floor((now - event.stamp) / 1000);
+      if (index >= 0 && index < 60) bins[index] += event.tokens;
+    }
     const routed = snapshot.channels.filter(r => ["ccSwitch", "zrouter"].includes(r.channel) && inRange(r));
     const routeMetrics = {
+      balanceLow: values.some(value => value.low) ? "yes" : "no",
+      minuteBins: bins.join(","), minuteStamp: String(now),
       routeModel: latest?.model || "—", routeChannel: channels[latest?.channel] || "—",
       routeBalance: balance?.unlimited ? "∞" : balance ? balance.remaining.toFixed(2) + balance.unit : "—",
       routeRate: Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(minute) + "/m",

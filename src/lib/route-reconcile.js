@@ -130,7 +130,7 @@ function reconcile(rows, events) {
       reassigned += moved;
     }
     credit(hour, model, usage, channel, route?.cost, 0, moved);
-    activity.push({ stamp: log.stamp, model, channel, tokens: usage.total_tokens });
+    activity.push({ stamp: log.stamp, session: log.session, cost: route?.cost, model, channel, tokens: usage.total_tokens });
   }
   for (const route of unmatched) defer(route, bucket(route.stamp));
 
@@ -159,7 +159,7 @@ function reconcile(rows, events) {
         repaired += extra;
       }
       credit(hour, model, usage, channel, route.cost, extra);
-      activity.push({ stamp, model, channel, tokens: usage.total_tokens });
+      activity.push({ stamp, session: route.session, cost: route.cost, model, channel, tokens: usage.total_tokens });
     }
   }
   for (const row of remaining.values()) {

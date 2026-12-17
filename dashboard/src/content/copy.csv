@@ -2326,3 +2326,20 @@ route.routeChannel,ui,DashboardPage,RouteUsage,routeChannel,Latest channel,,acti
 route.routeRate,ui,DashboardPage,RouteUsage,routeRate,Tokens in last minute,,active
 route.routeCost,ui,DashboardPage,RouteUsage,routeCost,Today's router cost,,active
 route.routeBalance,ui,DashboardPage,RouteUsage,routeBalance,First available balance,,active
+monitor.surface,dashboard,WidgetsPage,MonitorControls,surface,Popover appearance,,active
+monitor.system,dashboard,WidgetsPage,MonitorControls,system,Light and dark follow your Mac.,,active
+monitor.standard,dashboard,WidgetsPage,MonitorControls,standard,Standard,,active
+monitor.solid,dashboard,WidgetsPage,MonitorControls,solid,Solid,,active
+monitor.glass,dashboard,WidgetsPage,MonitorControls,glass,Glass,,active
+monitor.clients,dashboard,WidgetsPage,MonitorControls,clients,Visible AI clients,,active
+monitor.hint,dashboard,WidgetsPage,MonitorControls,hint,Show tasks and available quotas for these clients. Usage totals include all clients.,,active
+monitor.more,dashboard,WidgetsPage,MonitorControls,more,Show more clients,,active
+monitor.less,dashboard,WidgetsPage,MonitorControls,less,Show fewer,,active
+monitor.count,dashboard,WidgetsPage,MonitorControls,count,Running tasks,,active
+monitor.duration,dashboard,WidgetsPage,MonitorControls,duration,Longest running task,,active
+monitor.alerts,dashboard,WidgetsPage,MonitorControls,alerts,Notifications,,active
+monitor.waiting,dashboard,WidgetsPage,MonitorControls,waiting,Approval requested,,active
+monitor.failed,dashboard,WidgetsPage,MonitorControls,failed,Task failed,,active
+monitor.completed,dashboard,WidgetsPage,MonitorControls,completed,Task completed,,active
+monitor.balance,dashboard,WidgetsPage,MonitorControls,balance,Low API balance,,active
+monitor.stalled,dashboard,WidgetsPage,MonitorControls,stalled,No task event for 10 minutes,,active

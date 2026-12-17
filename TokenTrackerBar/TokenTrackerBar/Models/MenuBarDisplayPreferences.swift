@@ -6,6 +6,7 @@ enum MenuBarDisplayMetric: String, CaseIterable {
     case last7dTokens
     case totalTokens
     case totalCost
+    case taskCount, taskDuration
     case routeModel, routeChannel, routeBalance, routeRate, routeCost
     case claude5h
     case claude7d
@@ -47,6 +48,8 @@ enum MenuBarDisplayMetric: String, CaseIterable {
 
     var menuLabel: String {
         switch self {
+        case .taskCount: return "Tasks"
+        case .taskDuration: return "Time"
         case .routeModel: return "Model"
         case .routeChannel: return "Via"
         case .routeBalance: return "Bal"
@@ -101,6 +104,8 @@ enum MenuBarDisplayMetric: String, CaseIterable {
 
     var settingsTitle: String {
         switch self {
+        case .taskCount: return "Running tasks"
+        case .taskDuration: return "Longest running task"
         case .routeModel: return "Latest Model"
         case .routeChannel: return "Latest Channel"
         case .routeBalance: return "Balance"
@@ -155,7 +160,7 @@ enum MenuBarDisplayMetric: String, CaseIterable {
         switch self {
         case .routeBalance, .routeCost:
             return "cost"
-        case .routeModel, .routeChannel, .routeRate, .todayTokens, .last7dTokens, .totalTokens:
+        case .taskCount, .taskDuration, .routeModel, .routeChannel, .routeRate, .todayTokens, .last7dTokens, .totalTokens:
             return "tokens"
         case .todayCost, .totalCost:
             return "cost"
@@ -181,7 +186,7 @@ enum MenuBarDisplayMetric: String, CaseIterable {
     /// limit slots for providers they've configured.
     var providerKey: String? {
         switch self {
-        case .todayTokens, .todayCost, .last7dTokens, .totalTokens, .totalCost, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
+        case .todayTokens, .todayCost, .last7dTokens, .totalTokens, .totalCost, .taskCount, .taskDuration, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
             return nil
         case .claude5h, .claude7d: return "claude"
         case .codex5h, .codex7d, .codexCredits, .codexSpark5h, .codexSpark7d: return "codex"
@@ -235,7 +240,7 @@ private extension UsageLimitsResponse {
 
     func hasWindow(for metric: MenuBarDisplayMetric) -> Bool {
         switch metric {
-        case .todayTokens, .todayCost, .last7dTokens, .totalTokens, .totalCost, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
+        case .todayTokens, .todayCost, .last7dTokens, .totalTokens, .totalCost, .taskCount, .taskDuration, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
             return true
         case .claude5h: return claude.fiveHour != nil
         case .claude7d: return claude.sevenDay != nil
@@ -302,7 +307,7 @@ enum MenuBarDisplayPreferences {
         let selectedSet = Set(selected)
         return MenuBarDisplayMetric.allCases
             .filter { metric in
-                if metric.rawValue.hasPrefix("route") { return PersonalEdition.isEnabled }
+                if metric.rawValue.hasPrefix("route") || metric == .taskCount || metric == .taskDuration { return PersonalEdition.isEnabled }
                 guard let provider = metric.providerKey else { return true }
                 if hiddenProviders.contains(provider) { return false }
                 if selectedSet.contains(metric.rawValue) {
@@ -365,6 +370,7 @@ enum MenuBarDisplayPreferences {
         ids.reduce(into: MenuBarSummarySelection()) { selection, id in
             guard let metric = MenuBarDisplayMetric(rawValue: id) else { return }
             switch metric {
+            case .taskCount, .taskDuration: break
             case .todayTokens, .todayCost, .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
                 selection.insert(.today)
             case .last7dTokens:
