@@ -1,7 +1,7 @@
 "use strict";
 
 // Codex token_count events do not carry a model id. Every usage event is
-// therefore attributed to the model named by the most recent turn_context,
+// attributed to the response model when present, otherwise the most recent turn_context,
 // which Codex emits at the start of each turn and which tracks mid-session
 // model switches exactly. That per-turn path is what actually runs today.
 //
@@ -99,6 +99,17 @@ function applyCodexModelEvent(state, obj) {
     state.selectedModel = metaModel;
     state.effectiveModel = state.effectiveModel || metaModel;
     return { type: "session_meta", selectedModel: metaModel };
+  }
+
+  // A resumed thread can bill compaction before its first new turn_context.
+  // The completed response carries the actual model even in that gap.
+  if (obj?.type === "token_usage_record" && obj.payload?.usage) {
+    const model = cleanString(obj.payload.model);
+    if (model) {
+      state.effectiveModel = model;
+      state.rerouted = Boolean(state.selectedModel && model !== state.selectedModel);
+      return { type: "response_model", model };
+    }
   }
 
   const reroute = extractModelReroute(obj);

@@ -351,6 +351,7 @@ export function DashboardView(props) {
               dataRevision={localHistoryRevision}
               onDeviceChange={onDeviceChange}
             />
+            {props.routeUsage}
           </FadeIn>
         );
       }

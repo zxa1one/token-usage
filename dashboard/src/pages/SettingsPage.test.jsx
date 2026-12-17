@@ -7,6 +7,7 @@ import { SettingsPage } from "./SettingsPage.jsx";
 
 const nativeSettingsMock = vi.hoisted(() => ({
   windows: false,
+  personal: false,
   available: true,
   settings: {
     toastOnReset: true,
@@ -51,6 +52,16 @@ const LABELS = {
   "settings.menubar.confettiOnReset": "Confetti on limits reset",
   "settings.menubar.confettiOnResetHint": "Play the reset celebration effect",
 };
+
+vi.mock("../lib/host-mode", async importOriginal => ({
+  ...await importOriginal(),
+  get PERSONAL_DASHBOARD() { return nativeSettingsMock.personal; },
+  isLocalDashboardHost: () => true,
+}));
+
+vi.mock("../components/RouteUsage.jsx", () => ({
+  RouteSettings: () => <div data-testid="route-settings" />,
+}));
 
 vi.mock("../lib/copy", () => ({
   copy: (key) => LABELS[key] || key,
@@ -172,6 +183,18 @@ describe("SettingsPage category navigation", () => {
     profileSettingsMock.accountReceived = null;
     profileSettingsMock.cloudReceived = null;
     profileSettingsMock.cloudActive = null;
+  });
+
+  it("opens routing in the personal edition and keeps cloud controls hidden", () => {
+    nativeSettingsMock.personal = true;
+    try {
+      const { container } = renderSettings("/settings?section=routes");
+      expect(container.querySelector('[data-settings-panel="routes"]')).not.toHaveAttribute("hidden");
+      expect(screen.getByTestId("route-settings")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Cloud" })).toBeNull();
+    } finally {
+      nativeSettingsMock.personal = false;
+    }
   });
 
   it("hides macOS reset controls on Windows before native settings arrive", () => {

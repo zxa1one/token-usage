@@ -21,6 +21,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ServerManager _server = new();
     private readonly WidgetWebViewEnvironment _widgetWebViewEnvironment = new();
     private readonly UsagePoller _poller;
+    private FileSystemWatcher? _routeWatcher;
     private DashboardWindow? _dashboard;
     private PetWindow? _petWindow;
     private QuotaWidgetWindow? _quotaWindow;
@@ -248,6 +249,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _poller.LimitsFailed += () => PostToUi(() => _quotaWindow?.MarkFailed());
         _refreshTimer.Tick += (_, _) => RefreshSummary();
         _syncTimer.Tick += (_, _) => TriggerBackgroundSync();
+        if (Constants.IsPersonalEdition)
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _refreshTimer.Start();
         _ = _server.EnsureServerRunningAsync();
 
@@ -1008,6 +1011,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _petWindow?.ApplyConnected(status == ServerManager.ServerStatus.Running);
             if (status == ServerManager.ServerStatus.Running)
             {
+                if (Constants.IsPersonalEdition) WatchRouteUpdates();
                 _poller.Start();   // begin (or resume) polling once the server answers
                 _poller.RefreshNow();
                 _syncTimer.Start();
@@ -1121,9 +1125,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ? $"{_strings.TodayTitle}: {_strings.NoData}"
             : $"{_strings.TodayTitle}: {UsagePoller.FormatTokens(s.TodayTokens, TokenUnits.UsesChinese)} {_strings.TokensUnit} · {cost}";
 
+        if (Constants.IsPersonalEdition)
+        {
+            if (!string.IsNullOrWhiteSpace(s.RouteTray))
+                text = s.RouteTray.Replace("{tokens}", UsagePoller.FormatTokens(s.TodayTokens, TokenUnits.UsesChinese))
+                    .Replace("{cost}", cost);
+            _trayIcon.Text = text.Length > 63 ? text[..62] + "…" : text;
+        }
         _summaryItem.Text = text;
-        // The tray-icon tooltip stays the app name (set once in the ctor). The floating
-        // pet now surfaces live usage, so the hover tooltip no longer mirrors the summary.
         RefreshTrayIconForTheme();
         return Task.CompletedTask;
     }
@@ -1223,6 +1232,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    private void WatchRouteUpdates()
+    {
+        if (_routeWatcher != null) return;
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".tokentracker", "tracker");
+        if (!Directory.Exists(directory)) return;
+        try
+        {
+            _routeWatcher = new FileSystemWatcher(directory, "routes.signal");
+            _routeWatcher.Renamed += (_, _) => PostToUi(() => _poller.RefreshNow(forceAccount: false));
+            _routeWatcher.Created += (_, _) => PostToUi(() => _poller.RefreshNow(forceAccount: false));
+            _routeWatcher.EnableRaisingEvents = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _routeWatcher?.Dispose();
+            _routeWatcher = null;
+        }
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume) return;
+        PostToUi(() =>
+        {
+            TriggerBackgroundSync();
+            _poller.RefreshNow(forceAccount: false);
+        });
+    }
+
     private void Quit()
     {
         _quotaWindow?.Shutdown();
@@ -1240,6 +1279,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _refreshTimer.Dispose();
             _syncTimer.Dispose();
+            _routeWatcher?.Dispose();
+            if (Constants.IsPersonalEdition)
+                SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _updateCheckTimer.Dispose();
             _poller.Dispose();
             SystemEvents.UserPreferenceChanged -= OnSystemUserPreferenceChanged;

@@ -40,6 +40,8 @@ final class StatusBarController: NSObject {
     private let dynamicIslandController: DynamicIslandController
     private var animator: MenuBarAnimator?
     private let queueActivityMonitor = QueueActivityMonitor()
+    private let routeMonitor = QueueActivityMonitor(queueURL: FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".tokentracker/tracker/routes.signal"), publishInitialState: true)
     private let accountUploadMonitor = QueueActivityMonitor(
         queueURL: FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".tokentracker/tracker/queue.state.json"),
@@ -252,6 +254,17 @@ final class StatusBarController: NSObject {
         }
     }
 
+    func restoreStatusItemIfNeeded() {
+        guard PersonalEdition.isEnabled, !popover.isShown else { return }
+        updateMenuBarIconVisibility()
+        guard statusItem.isVisible else { return }
+        if statusItem.button?.window?.screen == nil || statusItem.button?.window?.isVisible == false {
+            statusItem.isVisible = false
+            statusItem.isVisible = true
+        }
+        updateStatsDisplay()
+    }
+
     private func observeApplicationActivity() {
         NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
@@ -308,6 +321,13 @@ final class StatusBarController: NSObject {
             }
         }
         queueActivityMonitor.start()
+        if PersonalEdition.isEnabled {
+            routeMonitor.onSettledActivity = queueActivityMonitor.onSettledActivity
+            routeMonitor.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                self?.restoreStatusItemIfNeeded()
+            }
+        }
 
         // Cross-device account summaries are authoritative only after upload
         // advances queue.state.json. Local queue writes happen earlier.
@@ -456,6 +476,9 @@ final class StatusBarController: NSObject {
             if let provider = metric.providerKey, hiddenProviders.contains(provider) { return nil }
 
             switch metric {
+            case .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
+                let value = viewModel.todaySummary?.routeMetrics?[id] ?? "—"
+                return MenuBarDisplayValue(id: id, label: metric.menuLabel, value: String(value.prefix(22)))
             case .todayTokens:
                 guard viewModel.todaySummary != nil else { return nil }
                 return MenuBarDisplayValue(

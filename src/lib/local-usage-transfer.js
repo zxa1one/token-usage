@@ -113,7 +113,7 @@ function validateSnapshot(value) {
 // Imported snapshots never enter the append-only queue or its cloud upload offset.
 // Keep rows separate until aggregation so pricing annotations and device identity
 // survive (e.g. reported costs and long-context/priority subsets).
-function createLocalUsageTransfer({ queuePath, normalizeRow, identity }) {
+function createLocalUsageTransfer({ queuePath, correctedCodex, normalizeRow, identity }) {
   const directory = path.dirname(queuePath);
   const statePath = path.join(directory, "local-usage.json");
   let cachedRaw;
@@ -148,7 +148,7 @@ function createLocalUsageTransfer({ queuePath, normalizeRow, identity }) {
   async function ownRows() {
     let raw;
     try { raw = await fs.readFile(queuePath, "utf8"); }
-    catch (error) { if (error.code === "ENOENT") return []; throw error; }
+    catch (error) { if (error.code !== "ENOENT") throw error; raw = ""; }
     const rows = new Map();
     for (const line of raw.split("\n")) {
       if (!line.trim()) continue;
@@ -162,6 +162,11 @@ function createLocalUsageTransfer({ queuePath, normalizeRow, identity }) {
       // A field allowlist is essential: never export arbitrary parser metadata.
       const clean = cleanRow({ ...normalized, hour_start: new Date(normalized.hour_start).toISOString() });
       rows.set(JSON.stringify([clean.source, clean.model, clean.hour_start]), clean);
+    }
+    if (correctedCodex) {
+      const corrected = await correctedCodex();
+      for (const [key, row] of rows) if (row.source === "codex") rows.delete(key);
+      for (const row of corrected) rows.set(JSON.stringify([row.source, row.model, row.hour_start]), cleanRow(row));
     }
     return [...rows.values()];
   }

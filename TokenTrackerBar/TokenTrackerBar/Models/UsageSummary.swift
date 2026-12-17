@@ -6,6 +6,7 @@ struct UsageSummaryResponse: Codable, Equatable {
     var days: Int
     var totals: TokenTotals
     var rolling: RollingData
+    var routeMetrics: [String: String]?
 
     init(from: String = "", to: String = "", days: Int = 0, totals: TokenTotals = TokenTotals(), rolling: RollingData = RollingData()) {
         self.from = from; self.to = to; self.days = days; self.totals = totals; self.rolling = rolling
@@ -17,11 +18,12 @@ struct UsageSummaryResponse: Codable, Equatable {
         self.to = try c.decodeIfPresent(String.self, forKey: .to) ?? ""
         self.days = try c.decodeIfPresent(Int.self, forKey: .days) ?? 0
         self.totals = try c.decodeIfPresent(TokenTotals.self, forKey: .totals) ?? TokenTotals()
+        self.routeMetrics = try c.decodeIfPresent([String: String].self, forKey: .routeMetrics)
         self.rolling = try c.decodeIfPresent(RollingData.self, forKey: .rolling) ?? RollingData()
     }
 
     private enum CodingKeys: String, CodingKey {
-        case from, to, days, totals, rolling
+        case from, to, days, totals, rolling, routeMetrics
     }
 }
 

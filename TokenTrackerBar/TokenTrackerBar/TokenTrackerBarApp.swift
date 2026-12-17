@@ -277,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         lastWakeCatchUpAttemptAt = now
+        statusBarController?.restoreStatusItemIfNeeded()
 
         Task { @MainActor in
             await serverManager.ensureServerRunning()

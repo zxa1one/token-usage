@@ -2272,3 +2272,57 @@ limits.customCredits.legend,ui,*,CustomCredits,legend,Dark bars show credits bil
 limits.customCredits.reference,ui,*,CustomCredits,reference,Dashed line: current daily limit of {{amount}} credits.,,active
 limits.customCredits.partialDay,ui,*,CustomCredits,partialDay,{{amount}} credits · some models unpriced,,active
 limits.customCredits.positive,ui,*,CustomCredits,positive,Enter at least one credit limit. Each limit must be greater than zero.,,active
+route.title,ui,DashboardPage,RouteUsage,title,Codex channels,,active
+route.settings,ui,DashboardPage,RouteUsage,settings,Routes and balances,,active
+route.health,ui,DashboardPage,RouteUsage,health,Local usage health,,active
+route.ready,ui,DashboardPage,RouteUsage,ready,Connected,,active
+route.absent,ui,DashboardPage,RouteUsage,absent,Not detected,,active
+route.error,ui,DashboardPage,RouteUsage,error,Read failed,,active
+route.unsupported,ui,DashboardPage,RouteUsage,unsupported,Unsupported format,,active
+route.sync,ui,DashboardPage,RouteUsage,sync,Last reconciliation,,active
+route.repair,ui,DashboardPage,RouteUsage,repair,Rescan and repair,,active
+route.done,ui,DashboardPage,RouteUsage,done,Rescan complete,,active
+route.busy,ui,DashboardPage,RouteUsage,busy,Reconciling…,,active
+route.failed,ui,DashboardPage,RouteUsage,failed,Check your settings or retry,,active
+route.extra,ui,DashboardPage,RouteUsage,extra,Supplemented tokens,,active
+route.moved,ui,DashboardPage,RouteUsage,moved,Reclassified tokens,,active
+route.uncertain,ui,DashboardPage,RouteUsage,uncertain,Partial matches in history,,active
+route.channel,ui,DashboardPage,RouteUsage,channel,Channel / model,,active
+route.all,ui,DashboardPage,RouteUsage,all,All channels,,active
+route.openai,ui,DashboardPage,RouteUsage,openai,Codex official,,active
+route.custom,ui,DashboardPage,RouteUsage,custom,Other API,,active
+route.local,ui,DashboardPage,RouteUsage,local,Unclassified,,active
+route.count,ui,DashboardPage,RouteUsage,count,Requests,,active
+route.total,ui,DashboardPage,RouteUsage,total,Total tokens,,active
+route.estimate,ui,DashboardPage,RouteUsage,estimate,List price estimate,,active
+route.router,ui,DashboardPage,RouteUsage,router,Router cost,,active
+route.saved,ui,DashboardPage,RouteUsage,saved,Estimated savings,,active
+route.unknown,ui,DashboardPage,RouteUsage,unknown,Unpriced requests,,active
+route.input,ui,DashboardPage,RouteUsage,input,Uncached input,,active
+route.output,ui,DashboardPage,RouteUsage,output,Output,,active
+route.read,ui,DashboardPage,RouteUsage,read,Cache reads,,active
+route.write,ui,DashboardPage,RouteUsage,write,Cache writes,,active
+route.reason,ui,DashboardPage,RouteUsage,reason,Reasoning within output,,active
+route.hit,ui,DashboardPage,RouteUsage,hit,Cache hit rate,,active
+route.cacheSaved,ui,DashboardPage,RouteUsage,cacheSaved,Estimated cache savings,,active
+route.note,ui,DashboardPage,RouteUsage,note,This device only. Router costs may be estimates. Savings use priced requests only.,,active
+route.balance,ui,DashboardPage,RouteUsage,balance,Provider balances,,active
+route.low,ui,DashboardPage,RouteUsage,low,Low balance,,active
+route.name,ui,DashboardPage,RouteUsage,name,Provider name,,active
+route.url,ui,DashboardPage,RouteUsage,url,Balance URL,,active
+route.field,ui,DashboardPage,RouteUsage,field,JSON field path,,active
+route.unit,ui,DashboardPage,RouteUsage,unit,Currency or unit,,active
+route.threshold,ui,DashboardPage,RouteUsage,threshold,Alert at or below,,active
+route.key,ui,DashboardPage,RouteUsage,key,Bearer token (optional),,active
+route.instructions,ui,DashboardPage,RouteUsage,instructions,GET every 5 minutes. Use HTTPS or local HTTP. Credentials are stored in a local file. Example field: data.balance,,active
+route.save,ui,DashboardPage,RouteUsage,save,Save and check,,active
+route.remove,ui,DashboardPage,RouteUsage,remove,Remove,,active
+route.edit,ui,DashboardPage,RouteUsage,edit,Edit,,active
+route.cancel,ui,DashboardPage,RouteUsage,cancel,Cancel,,active
+route.refresh,ui,DashboardPage,RouteUsage,refresh,Refresh balances,,active
+route.tray,ui,DashboardPage,RouteUsage,tray,Tray display,,active
+route.routeModel,ui,DashboardPage,RouteUsage,routeModel,Latest model,,active
+route.routeChannel,ui,DashboardPage,RouteUsage,routeChannel,Latest channel,,active
+route.routeRate,ui,DashboardPage,RouteUsage,routeRate,Tokens in last minute,,active
+route.routeCost,ui,DashboardPage,RouteUsage,routeCost,Today's router cost,,active
+route.routeBalance,ui,DashboardPage,RouteUsage,routeBalance,First available balance,,active

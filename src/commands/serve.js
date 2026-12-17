@@ -5,7 +5,7 @@ const fssync = require("node:fs");
 const cp = require("node:child_process");
 
 const { resolveTrackerPaths } = require("../lib/tracker-paths");
-const { createLocalApiHandler, resolveQueuePath } = require("../lib/local-api");
+const { createLocalApiHandler, resolveQueuePath, readQueueData } = require("../lib/local-api");
 const { ensurePricingLoaded } = require("../lib/pricing");
 const { serveStaticFile } = require("../lib/static-server");
 const { openInBrowser } = require("../lib/browser-auth");
@@ -124,7 +124,11 @@ async function cmdServe(argv) {
   }
 
   // 3. Create handler
+  const routes = process.env.TOKENTRACKER_PERSONAL === "1"
+    ? require("../lib/route-service").createRouteService({ directory: trackerDir, readRows: () => readQueueData(queuePath) })
+    : null;
   const handleApi = createLocalApiHandler({
+    routes,
     queuePath,
     // Snapshot the package version at process start. If this installation is
     // upgraded in place while an old server is still alive, that old process
@@ -211,6 +215,7 @@ async function cmdServe(argv) {
     stopping = true;
     clearInterval(ownerWatch);
     nativeBackgroundSync?.stop();
+    routes?.stop();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();
   };
@@ -305,6 +310,7 @@ async function cmdServe(argv) {
   // network request, or deep Codex archive scan). The macOS app owns its own
   // wake-aware refresh loop; running both loops made sync.lock nearly
   // continuous and starved provider notify syncs.
+  routes?.start();
   nativeBackgroundSync = startNativeBackgroundSync({
     onError: (e) =>
       process.stdout.write(`Background local sync warning: ${e?.message || e}\n`),

@@ -1,6 +1,7 @@
 import React from "react";
 import { Cloud, FlaskConical, Gauge, Globe, Monitor, Palette, Settings, UserRound } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { RouteSettings } from "../components/RouteUsage.jsx";
 import { CustomCreditSettings } from "../components/settings/CustomCreditSettings.jsx";
 import { LimitsSettingsPanel } from "../components/LimitsSettingsPanel.jsx";
 import { AccountSection } from "../components/settings/AccountSection.jsx";
@@ -29,6 +30,7 @@ import { Button } from "../ui/components/Button.jsx";
 const SETTINGS_SECTION_IDS = {
   APPEARANCE: "appearance",
   NATIVE_APP: "native-app",
+  ROUTES: "routes",
   NETWORK: "network",
   LOCAL_DATA: "local-data",
   ACCOUNT: "account",
@@ -118,6 +120,13 @@ export function SettingsPage() {
           content: <MenuBarSection />,
         }]
       : []),
+    ...(PERSONAL_DASHBOARD && isLocalDashboardHost() ? [{
+      id: SETTINGS_SECTION_IDS.ROUTES,
+      label: copy("route.settings"),
+      group: SETTINGS_GROUP_IDS.APP,
+      Icon: Gauge,
+      content: <RouteSettings />,
+    }] : []),
     ...(proxySettingsAvailable
       ? [{
           id: SETTINGS_SECTION_IDS.NETWORK,

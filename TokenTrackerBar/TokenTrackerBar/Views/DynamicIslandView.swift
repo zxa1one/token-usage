@@ -357,6 +357,8 @@ struct DynamicIslandView: View {
 
     private func wingContent(for metric: MenuBarDisplayMetric) -> (icon: String?, label: String?, value: String) {
         switch metric {
+        case .routeModel, .routeChannel, .routeBalance, .routeRate, .routeCost:
+            return (nil, metric.menuLabel, localUsage?.today.routeMetrics?[metric.rawValue] ?? "—")
         case .todayTokens:
             let val = localUsage.map { TokenFormatter.formatCompact($0.today.totals.totalTokens) } ?? "—"
             return ("bolt.fill", nil, val)

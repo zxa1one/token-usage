@@ -47,7 +47,7 @@ embedded="$resources/EmbeddedServer/tokentracker"
 mv "$embedded/dashboard/dist" "$stage/original-dashboard"
 ditto "$assets" "$embedded/dashboard/dist"
 find "$embedded/dashboard/dist" -maxdepth 1 -type f -name '*.html' ! -name 'index.html' -delete
-for source in bin/tracker.js src/commands/serve.js src/commands/sync.js src/lib/local-api.js src/lib/rollout.js src/lib/session-analytics.js src/lib/zxacode-session.js; do
+for source in bin/tracker.js src/commands/serve.js src/commands/sync.js src/lib/local-api.js src/lib/rollout.js src/lib/route-balances.js src/lib/route-ledger.js src/lib/route-reconcile.js src/lib/route-service.js src/lib/route-worker.js src/lib/codex-model-attribution.js src/lib/local-usage-transfer.js src/lib/session-analytics.js src/lib/zxacode-session.js; do
   cp -p "$repo/$source" "$embedded/$source"
 done
 
@@ -65,10 +65,11 @@ iconutil -c icns "$iconset" -o "$resources/TokenUsage.icns"
 plist="$app/Contents/Info.plist"
 plutil -replace CFBundleDisplayName -string 'Token usage' "$plist"
 plutil -replace CFBundleName -string 'Token usage' "$plist"
-plutil -insert TokenUsagePersonalEdition -bool YES "$plist"
-plutil -insert LSMinimumSystemVersionByArchitecture -xml '<dict><key>arm64</key><string>12.0</string><key>x86_64</key><string>13.0</string></dict>' "$plist"
+plutil -replace TokenUsagePersonalEdition -bool YES "$plist"
+plutil -replace CFBundleVersion -string 13 "$plist"
+plutil -replace LSMinimumSystemVersionByArchitecture -xml '<dict><key>arm64</key><string>12.0</string><key>x86_64</key><string>13.0</string></dict>' "$plist"
 # Resolve the personal ICNS instead of the upstream app icon in Assets.car.
-plutil -remove CFBundleIconName "$plist"
+if plutil -extract CFBundleIconName raw "$plist" >/dev/null 2>&1; then plutil -remove CFBundleIconName "$plist"; fi
 plutil -replace CFBundleIconFile -string 'TokenUsage.icns' "$plist"
 codesign -d --entitlements :- "$original" > "$stage/app-entitlements.plist" 2>/dev/null
 codesign --force --sign - --entitlements "$stage/app-entitlements.plist" "$app"

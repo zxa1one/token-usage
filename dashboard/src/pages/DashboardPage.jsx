@@ -29,6 +29,7 @@ import { formatSummaryCost } from "../lib/summary-cost";
 import { shouldShowInstallCard } from "../lib/install-status";
 import { getMockNow, isMockEnabled } from "../lib/mock-data";
 import { publishUsageLimitsPreloadState } from "../lib/dashboard-preload.js";
+import { RouteUsage } from "../components/RouteUsage.jsx";
 import { startLocalUsageAutoRefresh } from "../lib/local-usage-auto-refresh";
 import { buildDailyBreakdownRange, selectDailyBreakdownRows } from "../lib/daily-breakdown";
 import { buildFleetData, buildTopModels, resolveDisplayTokens } from "../lib/model-breakdown";
@@ -800,6 +801,8 @@ export function DashboardPage({
   }, [daily, period, trendRows, useDailyTrend]);
   const trendFromForDisplay = useDailyTrend ? from : trendFrom;
   const trendToForDisplay = useDailyTrend ? to : trendTo;
+  const showRoutes = PERSONAL_DASHBOARD && isLocalMode && !screenshotMode && !publicMode && !mockEnabled &&
+    !accountView && (!selectedDevice || activeDevices.some(device => device.id === selectedDevice && device.isCurrent));
   const canDrillIntoSessions = isLocalMode && !publicMode && !accountView && !mockEnabled && !screenshotMode &&
     localDevicesReady && !selectedDevice && !activeDevices.some((device) => device.imported_at);
   const rememberTrendLocation = useCallback((event) => {
@@ -1458,6 +1461,8 @@ export function DashboardPage({
   return (
     <>
     <DashboardView
+      routeUsage={showRoutes ?
+        <RouteUsage from={from} to={to} timeZone={timeZone} onChange={() => refreshUsageStatsRef.current()} /> : null}
       cloudNotice={cloudNotice}
       copy={copy}
       accountView={accountView}

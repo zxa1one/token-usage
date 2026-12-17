@@ -1444,15 +1444,28 @@ function buildProxyHeaders(headers) {
 // Main handler factory
 // ---------------------------------------------------------------------------
 
-function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir: isolatedTrackerDataDir = null, syncContext = null }) {
+function createLocalApiHandler({ queuePath, routes = null, serverVersion = null, trackerDataDir: isolatedTrackerDataDir = null, syncContext = null }) {
   const personalDashboard = process.env.TOKENTRACKER_PERSONAL === "1";
   const t3QuotaSource = t3QuotaSourceConfig(process.env);
   const qp = queuePath || resolveQueuePath();
-  const localUsage = createLocalUsageTransfer({ queuePath: qp, normalizeRow: normalizeQueueRow,
+  const localUsage = createLocalUsageTransfer({ queuePath: qp, correctedCodex: routes?.exportRows, normalizeRow: normalizeQueueRow,
     identity: () => ({ id: getOrCreateMachineId(qp), name: getSystemDeviceName(), platform: process.platform }) });
+  async function currentRows(queuePath) {
+    const rows = await readQueueData(queuePath);
+    return routes ? routes.overlay(rows) : rows;
+  }
+  function routeRange(url) {
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    const context = getTimeZoneContext(url);
+    return row => {
+      const day = rowDayKey(row, context);
+      return (!from || day >= from) && (!to || day <= to);
+    };
+  }
   async function scopedQueueRows(queuePath, url) {
     const scope = getRequestedUsageScope(url);
-    const ownRows = await readQueueData(queuePath);
+    const ownRows = await currentRows(queuePath);
     const selected = url.searchParams.get("device_id") || "";
     // Only offline IDs select a snapshot; other IDs retain the local fallback.
     const device = selected.startsWith("local:") ? selected : "";
@@ -2296,6 +2309,25 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
     }
     if (p === "/api/deepseek-status") return relayProviderStatus("deepseek", "DeepSeek")(req, res);
     if (p === "/api/opencode-status") return relayProviderStatus("opencode", "OpenCode")(req, res);
+    if (routes && p === "/api/route-usage") {
+      if (!isAuthorizedLocalMutation(req)) {
+        json(res, { code: "unauthorized" }, 401);
+        return true;
+      }
+      try {
+        if (req.method === "POST") {
+          const body = JSON.parse((await readBodyLimited(req, 16384)).toString("utf8"));
+          await routes.action(body);
+        } else if (req.method !== "GET") {
+          json(res, { code: "method" }, 405);
+          return true;
+        }
+        json(res, routes.report(routeRange(url)));
+      } catch {
+        json(res, { code: "route_action_failed" }, 400);
+      }
+      return true;
+    }
     if (p === "/api/local-usage") {
       if (!isAuthorizedLocalMutation(req)) { json(res, { code: "unauthorized" }, 401); return true; }
       try {
@@ -2304,7 +2336,7 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
           const to = url.searchParams.get("to") || "";
           const context = getTimeZoneContext(url);
           const inRange = (row) => { const day = rowDayKey(row, context); return day && (!from || day >= from) && (!to || day <= to); };
-          json(res, await localUsage.devices(await readQueueData(qp), inRange));
+          json(res, await localUsage.devices(await currentRows(qp), inRange));
         } else if (req.method === "POST") {
           const body = JSON.parse((await readBodyLimited(req, LOCAL_USAGE_MAX_BYTES + 4096)).toString("utf8"));
           if (body.action === "export") json(res, { snapshot: await localUsage.exportSnapshot() });
@@ -3174,7 +3206,9 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
     // --- usage-summary ---
     if (p === "/functions/tokentracker-usage-summary") {
       const { rows, scope, excludedSources } = await scopedQueueRows(qp, url);
-      json(res, withUsageScope(await buildUsageSummaryPayload(rows, url), scope, excludedSources));
+      const summary = await buildUsageSummaryPayload(rows, url);
+      if (routes && !url.searchParams.get("device_id")) Object.assign(summary, routes.metrics(routeRange(url)));
+      json(res, withUsageScope(summary, scope, excludedSources));
       return true;
     }
 
@@ -4360,6 +4394,7 @@ function createLocalApiHandler({ queuePath, serverVersion = null, trackerDataDir
 
 module.exports = {
   createLocalApiHandler,
+  readQueueData,
   resolveAllowedInsforgeBaseUrl,
   resolveQueuePath,
   // Exported for cross-consumer tests (pricing + native contract lock).

@@ -1,3 +1,4 @@
+import { RouteTray } from "../components/RouteUsage.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Download, Monitor } from "lucide-react";
 import { copy } from "../lib/copy";
@@ -252,6 +253,8 @@ function UsageLimitsWidgetPreview() {
 /* ---------- Menu bar display configurator ---------- */
 
 function previewValueFor(item) {
+  const example = { routeModel: "GPT", routeRate: "26K/m", routeChannel: "Zrouter", routeBalance: "$24.00", routeCost: "$1.20" };
+  if (example[item.id]) return example[item.id];
   switch (item.category) {
     case "none":
       return "";
@@ -268,6 +271,12 @@ function metricLabel(id, fallback) {
   switch (id) {
     case MENU_BAR_NONE_ID:
       return copy("menubar.metric.none");
+    case "routeModel":
+    case "routeRate":
+    case "routeBalance":
+    case "routeChannel":
+    case "routeCost":
+      return copy(`route.${id}`);
     case "todayTokens":
       return copy("menubar.metric.today_tokens");
     case "todayCost":
@@ -675,6 +684,7 @@ export function WidgetsPage() {
           <Button type="button" onClick={() => nativeAction("openQuotaWidget")}>
             {copy("widgets.cta.open_quota")}
           </Button>
+          <RouteTray />
         </div>
       </main>
     );
