@@ -8,7 +8,7 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 ## 下载与安装
 
-当前版本为 [v1.5.41-personal.18](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.18)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
+当前版本为 [v1.5.41-personal.19](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.19)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
@@ -26,6 +26,13 @@ DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验�
 curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
 bash /tmp/install-token-usage-macos.sh
 ```
+
+## Personal.19 · macOS 菜单栏静态 Claw
+
+- 菜单栏的白色 Claw 固定为睁眼站姿。右侧的 Token、费用和任务指标继续实时更新。
+- 点击菜单栏后，小窗内的橙色 Claw 仍会跟随任务做动作，点击角色可以换台词。
+
+Windows x64 安装版和便携版沿用 Personal.15。
 
 ## Personal.18 · macOS 反重力实时任务
 

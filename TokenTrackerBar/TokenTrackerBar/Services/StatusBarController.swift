@@ -323,10 +323,7 @@ final class StatusBarController: NSObject {
         queueActivityMonitor.start()
         if PersonalEdition.isEnabled {
             let live = LiveMonitor.shared
-            live.onChange = { [weak self] in
-                self?.animator?.setTaskPose(LiveMonitor.shared.pose)
-                self?.updateStatsDisplay()
-            }
+            live.onChange = { [weak self] in self?.updateStatsDisplay() }
             live.onDurationTick = { [weak self] in self?.updateStatsDisplay() }
             live.start()
             routeMonitor.onSettledActivity = queueActivityMonitor.onSettledActivity

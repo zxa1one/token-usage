@@ -2,7 +2,7 @@ import AppKit
 
 /// Animated menu bar icon with five styles (`MenuBarIconStyle`):
 /// - `clawd`  — pixel-art Clawd drawn procedurally from clawd-static-base.svg
-///              coordinates (idle blink / syncing bounce / disconnected "?")
+///              coordinates. The personal edition uses a fixed white standing frame.
 /// - `cat`    — RunCat-style running cat (5 Apache-2.0 frames from
 ///              Kyome22/menubar_runcat, see THIRD_PARTY_NOTICES.md); state is
 ///              expressed through running speed, sleeping curls up
@@ -121,14 +121,6 @@ final class MenuBarAnimator {
         if !wasSprinting { applyCurrentState() }
     }
 
-    private var taskPose = "idle"
-
-    func setTaskPose(_ pose: String) {
-        guard pose != taskPose else { return }
-        taskPose = pose
-        if iconStyle == .clawd { applyCurrentState() }
-    }
-
     func applyCurrentState() {
         frameIndex = 0
         stopAnimation()
@@ -138,7 +130,7 @@ final class MenuBarAnimator {
         case .static:
             setButtonImage(fallbackIcon)
         case .clawd:
-            if PersonalEdition.isEnabled { applyMonitorPose() } else { applyClawd() }
+            applyClawd()
         case .cat:
             applyCat()
         case .bot:
@@ -169,39 +161,8 @@ final class MenuBarAnimator {
 
     // MARK: - Clawd (procedural pixel character)
 
-    private func applyMonitorPose() {
-        switch taskPose {
-        case "waiting":
-            let alert = buildFrame(eyesClosed: false, yShift: 0, alert: true)
-            if reduceMotion { setButtonImage(alert); return }
-            startAnimation(frames: [alert, buildFrame(eyesClosed: false, yShift: 1, alert: true)], interval: 0.55)
-        case "sleeping":
-            let rest = buildFrame(eyesClosed: true, yShift: 0, resting: true)
-            if reduceMotion { setButtonImage(rest); return }
-            startAnimation(frames: [rest, buildFrame(eyesClosed: true, yShift: -1.5, resting: true)], interval: 1.4)
-        case "failed":
-            setButtonImage(buildFrame(eyesClosed: false, yShift: 0, resting: true))
-        case "running", "thinking":
-            if reduceMotion { setButtonImage(idleFrame); return }
-            let frames = [buildFrame(eyesClosed: false, yShift: 0, step: 1),
-                          buildFrame(eyesClosed: false, yShift: -1, step: -1)]
-            startAnimation(frames: frames, interval: taskPose == "thinking" ? 0.36 : 0.12)
-        case "completed":
-            setButtonImage(reduceMotion ? idleFrame : buildFrame(eyesClosed: false, yShift: -3))
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
-                guard let self, self.taskPose == "completed", self.iconStyle == .clawd else { return }
-                self.setButtonImage(self.idleFrame)
-            }
-        default:
-            if reduceMotion { setButtonImage(idleFrame); return }
-            let lifted = buildFrame(eyesClosed: false, yShift: -1)
-            startAnimation(frames: [idleFrame, lifted, lifted, idleFrame], interval: 0.5)
-            scheduleNextBlink()
-        }
-    }
-
     private func applyClawd() {
-        if reduceMotion {
+        if PersonalEdition.isEnabled || reduceMotion {
             setButtonImage(idleFrame)
             return
         }
@@ -372,19 +333,14 @@ final class MenuBarAnimator {
     }
 
     private func playBlink() {
-        guard (PersonalEdition.isEnabled ? taskPose == "idle" : currentState == .idle || currentState == .sleeping),
+        guard currentState == .idle || currentState == .sleeping,
               !reduceMotion, iconStyle == .clawd else { return }
-        if PersonalEdition.isEnabled { stopAnimation() }
         setButtonImage(blinkFrame)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self, (PersonalEdition.isEnabled ? self.taskPose == "idle" : self.currentState == .idle || self.currentState == .sleeping),
+            guard let self, self.currentState == .idle || self.currentState == .sleeping,
                   self.iconStyle == .clawd else { return }
-            if PersonalEdition.isEnabled {
-                self.applyMonitorPose()
-            } else {
-                self.setButtonImage(self.idleFrame)
-                self.scheduleNextBlink()
-            }
+            self.setButtonImage(self.idleFrame)
+            self.scheduleNextBlink()
         }
     }
 
@@ -552,20 +508,11 @@ final class MenuBarAnimator {
         )
     }
 
-    private func buildFrame(eyesClosed: Bool, yShift: CGFloat, step: CGFloat = 0, alert: Bool = false, resting: Bool = false) -> NSImage {
+    private func buildFrame(eyesClosed: Bool, yShift: CGFloat) -> NSImage {
         let img = NSImage(size: canvasSize, flipped: true) { [self] _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
 
-            if resting {
-                ctx.translateBy(x: 0, y: 8)
-                ctx.scaleBy(x: 1, y: 0.55)
-            }
             let ink: NSColor = PersonalEdition.isEnabled ? .white : .black
-            if alert {
-                ink.setFill()
-                NSRect(x: 19, y: 0, width: 2, height: 4).fill()
-                NSRect(x: 19, y: 5, width: 2, height: 2).fill()
-            }
             // Vertical shift for bounce animation
             if yShift != 0 { ctx.translateBy(x: 0, y: yShift) }
 
@@ -575,10 +522,10 @@ final class MenuBarAnimator {
             svgRect(2, 6, 11, 7).fill()     // torso
             svgRect(0, 9, 2, 2).fill()      // left arm
             svgRect(13, 9, 2, 2).fill()     // right arm
-            svgRect(3 + step, 13, 1, 2).fill()     // outer-left-leg
+            svgRect(3, 13, 1, 2).fill()     // outer-left-leg
             svgRect(5, 13, 1, 2).fill()     // inner-left-leg
             svgRect(9, 13, 1, 2).fill()     // inner-right-leg
-            svgRect(11 + step, 13, 1, 2).fill()    // outer-right-leg
+            svgRect(11, 13, 1, 2).fill()    // outer-right-leg
 
             // --- Cut out eyes (transparent holes) unless blinking ---
             if !eyesClosed {
