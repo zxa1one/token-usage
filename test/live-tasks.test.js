@@ -188,3 +188,83 @@ test("Codex Desktop cloud activity is separate from confirmed work and manual re
   await monitor.refresh();
   assert.equal(read()[0].status, "completed");
 });
+
+test("Antigravity follows live WAL changes, resumed turns and manual refresh without replaying idle history", async t => {
+  const { DatabaseSync } = require("node:sqlite");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "monitor-antigravity-"));
+  const dir = path.join(home, ".gemini/antigravity");
+  fs.mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(path.join(dir, "conversation_summaries.db"));
+  db.exec(`PRAGMA journal_mode=WAL;
+    CREATE TABLE conversation_summaries (
+      conversation_id TEXT PRIMARY KEY, status TEXT, last_modified_time DATETIME,
+      last_user_input_time DATETIME, nesting_depth INTEGER, parent_conversation_id TEXT DEFAULT '',
+      killed NUMERIC DEFAULT 0, not_fully_idle NUMERIC DEFAULT 0,
+      workspace_uris TEXT, title TEXT DEFAULT 'private prompt', preview TEXT DEFAULT 'private code'
+    )`);
+  const insert = db.prepare(`INSERT INTO conversation_summaries
+    (conversation_id, status, last_modified_time, last_user_input_time, nesting_depth, workspace_uris)
+    VALUES (?, ?, ?, ?, ?, ?)`);
+  const now = Date.now() - 2000;
+  function add(id, status, time = now, depth = 0) {
+    const date = new Date(time).toISOString().replace("T", " ").replace("Z", "123+00:00");
+    insert.run(id, "CASCADE_RUN_STATUS_" + status, date, date, depth,
+      JSON.stringify(["file:///private/work/" + id + "%20project"]));
+  }
+  add("old", "RUNNING", now - 7200000);
+  add("idle", "IDLE", now - 86400000);
+  add("child", "RUNNING", now, 1);
+  const cold = "abcdefab-0000-1234-5678-abcdefabcdef";
+  const logs = path.join(dir, "brain", cold, ".system_generated/logs");
+  fs.mkdirSync(logs, { recursive: true });
+  fs.writeFileSync(path.join(logs, "transcript.jsonl"), JSON.stringify({
+    type: "USER_INPUT", created_at: new Date(now).toISOString(), content: "private prompt",
+  }) + "\n");
+  add(cold, "RUNNING", now - 86400000);
+  add("one", "RUNNING");
+  add("two", "BUSY");
+  db.exec("UPDATE conversation_summaries SET not_fully_idle = 1 WHERE status LIKE '%RUNNING'");
+  const monitor = createLiveTasks({ home, directory: home, codexHome: path.join(home, ".codex") });
+  t.after(() => {
+    monitor.stop();
+    db.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const file = path.join(home, "live-tasks.json");
+  const read = () => JSON.parse(fs.readFileSync(file));
+  async function waitFor(project, status) {
+    for (let i = 0; i < 80; i++) {
+      const task = read().find(row => row.project === project);
+      if (task?.status === status) return task;
+      await delay(50);
+    }
+    assert.fail("missing " + project + " " + status);
+  }
+  monitor.watch();
+  await monitor.refresh();
+  const first = read();
+  assert.deepEqual(first.map(row => row.project).sort(), [cold + " project", "one project", "two project"]);
+  assert.ok(first.every(row => row.client === "antigravity" && row.status === "active" &&
+    row.start === now && row.tokens === 0));
+  assert.doesNotMatch(JSON.stringify(first), /private|prompt|preview|workspace_uris|conversation_id/);
+
+  // Real summaries change status before updating the old turn's timestamps.
+  const resumedAt = Date.now();
+  db.exec("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_RUNNING' WHERE conversation_id='idle'");
+  const resumed = await waitFor("idle project", "active");
+  assert.ok(resumed.start >= resumedAt);
+  assert.equal(read().length, 4);
+  db.exec("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_IDLE', not_fully_idle=1 WHERE conversation_id='idle'");
+  await monitor.refresh();
+  assert.deepEqual(read().find(task => task.project === "idle project"), resumed);
+  db.exec("UPDATE conversation_summaries SET not_fully_idle=0 WHERE conversation_id='idle'");
+  const finished = await waitFor("idle project", "completed");
+  assert.equal(finished.id, resumed.id);
+  db.exec("UPDATE conversation_summaries SET killed=1 WHERE conversation_id='two'");
+  await monitor.refresh();
+  assert.equal(read().find(task => task.project === "two project").status, "interrupted");
+  assert.deepEqual(read().find(task => task.project === "idle project"), finished);
+  db.exec("UPDATE conversation_summaries SET status='CASCADE_RUN_STATUS_RUNNING' WHERE conversation_id='idle'");
+  await monitor.refresh();
+  assert.notEqual(read().find(task => task.project === "idle project").id, resumed.id);
+});

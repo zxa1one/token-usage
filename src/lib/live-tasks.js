@@ -3,8 +3,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { fileURLToPath } = require("node:url");
 const { writeFileAtomic } = require("./fs");
 const { consumeUsageDelta, createUsageDeltaState } = require("./codex-token-usage");
+const { resolveAntigravityBrainDirs } = require("./rollout");
 const { resolveEnvRoot } = require("./scan-roots");
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex").slice(0, 32);
@@ -13,26 +15,26 @@ const states = new Set(["thinking", "reading", "editing", "running", "searching"
   "waiting", "responding", "unknown", ...terminal]);
 const names = { zrouter: "Zrouter", ccSwitch: "CC Switch", openai: "OpenAI" };
 
+function query(file, sql, ...params) {
+  if (!fs.existsSync(file)) return [];
+  let db;
+  try {
+    const { DatabaseSync } = require("node:sqlite");
+    db = new DatabaseSync(file, { readOnly: true });
+    return db.prepare(sql).all(...params);
+  } catch {
+    // Desktop stores are optional and their schemas vary by version.
+    return null;
+  } finally {
+    db?.close();
+  }
+}
+
 // Desktop can publish a turn before the first rollout write. Cloud threads
 // can have only a user-activity timestamp, which is never proof of execution.
 function desktopTasks(codexHome, now) {
   const rows = new Map();
   const isThread = id => typeof id === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id);
-  function query(file, sql) {
-    if (!fs.existsSync(file)) return [];
-    let db;
-    try {
-      const { DatabaseSync } = require("node:sqlite");
-      db = new DatabaseSync(file, { readOnly: true });
-      return db.prepare(sql).all();
-    } catch {
-      // Desktop stores are optional and their schemas vary by version.
-      return null;
-    } finally {
-      db?.close();
-    }
-  }
-
   const activity = query(path.join(codexHome, ".codex-global-state.sqlite"),
     "SELECT value FROM settings WHERE key='thread-user-activity-times-v1' AND length(value)<1048576");
   const active = query(path.join(codexHome, "sqlite/codex.db"),
@@ -56,6 +58,112 @@ function desktopTasks(codexHome, now) {
       updated, status: "active", cloud: rows.has(thread), tokens: 0 });
   }
   return { rows, retry: !activity || !active };
+}
+
+const summaryDB = "conversation_summaries.db";
+
+function antigravityProject(uris) {
+  try {
+    const roots = JSON.parse(uris);
+    if (Array.isArray(roots) && typeof roots[0] === "string") {
+      return path.basename(fileURLToPath(roots[0])).slice(0, 64);
+    }
+  } catch { /* Some conversations have no local workspace. */ }
+}
+
+// On cold attach, a RUNNING summary may still have the last turn's times.
+// Consult a bounded transcript tail for the input timestamp only. The
+// transcript never determines whether the conversation is running.
+function antigravityInputTime(dir, key) {
+  if (!/^[a-f0-9-]{36}$/i.test(key)) return 0;
+  const file = path.join(dir, "brain", key, ".system_generated/logs/transcript.jsonl");
+  let fd;
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile()) return 0;
+    const size = Math.min(stat.size, 128 * 1024);
+    const bytes = Buffer.alloc(size);
+    fd = fs.openSync(file, "r");
+    const length = fs.readSync(fd, bytes, 0, size, stat.size - size);
+    for (const line of bytes.toString("utf8", 0, length).split("\n").reverse()) {
+      if (!line.includes('"USER_INPUT"')) continue;
+      try {
+        const step = JSON.parse(line);
+        if (step.type === "USER_INPUT") return Date.parse(step.created_at) || 0;
+      } catch { /* The first or last record can be partial. */ }
+    }
+  } catch { /* The transcript is optional. */ }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+  return 0;
+}
+
+// Only fetch active conversations and the ones we saw running, so a cold
+// start never replays old completions. Never select titles or message data.
+function refreshAntigravity(store, now) {
+  const file = path.join(store.dir, summaryDB);
+  if (!fs.existsSync(file)) {
+    store.tasks.clear();
+    store.scannedAt = 0;
+    return true;
+  }
+  const rows = query(file, `
+    SELECT conversation_id, status, killed, not_fully_idle, last_modified_time,
+           last_user_input_time, workspace_uris
+    FROM conversation_summaries
+    WHERE nesting_depth = 0 AND parent_conversation_id = ''
+      AND (status IN ('CASCADE_RUN_STATUS_RUNNING', 'CASCADE_RUN_STATUS_BUSY')
+           OR (status = 'CASCADE_RUN_STATUS_IDLE' AND not_fully_idle = 1)
+           OR conversation_id IN (SELECT value FROM json_each(?)))
+    ORDER BY last_modified_time DESC LIMIT 128`, JSON.stringify([...store.tasks.keys()]));
+  if (!rows) return false;
+
+  const next = new Map();
+  for (const row of rows) {
+    const key = row.conversation_id;
+    if (!key || typeof key !== "string") continue;
+    const previous = store.tasks.get(key);
+    // The planner can be idle while its background steps are still running.
+    const active = !row.killed && (row.status === "CASCADE_RUN_STATUS_RUNNING" ||
+      row.status === "CASCADE_RUN_STATUS_BUSY" ||
+      (row.status === "CASCADE_RUN_STATUS_IDLE" && row.not_fully_idle === 1));
+    if (!active) {
+      if (!previous || now - previous.updated >= 3600000) continue;
+      const interrupted = row.killed || row.status === "CASCADE_RUN_STATUS_CANCELING";
+      if (!interrupted && row.status !== "CASCADE_RUN_STATUS_IDLE") continue;
+      const ended = terminal.has(previous.status) ? previous : {
+        ...previous, status: interrupted ? "interrupted" : "completed", updated: now,
+      };
+      if (now - ended.updated < 15000) next.set(key, ended);
+      continue;
+    }
+
+    // Antigravity can flip IDLE to RUNNING before replacing the timestamps
+    // of the previous turn, even when resuming a days-old conversation.
+    const ongoing = previous?.status === "active";
+    let input = Date.parse(row.last_user_input_time) || 0;
+    if (!store.scannedAt) input = Math.max(input, antigravityInputTime(store.dir, key));
+    const modified = Date.parse(row.last_modified_time) || 0;
+    let updated = Math.max(modified, input);
+    if (updated > now) continue;
+    let start = input > 0 ? input : undefined;
+    if (ongoing) {
+      updated = Math.max(previous.updated, updated);
+      start = previous.start;
+    } else if (store.scannedAt && input < store.scannedAt) {
+      start = now;
+      updated = now;
+    }
+    // Keep stale RUNNING rows in memory so subsequent scans don't mistake
+    // them for new transitions. The normal one-hour expiry hides them.
+    next.set(key, {
+      id: ongoing ? previous.id : hash("antigravity:" + key + ":" + (start || updated)),
+      client: "antigravity", project: antigravityProject(row.workspace_uris),
+      start, updated, status: "active", tokens: 0,
+    });
+  }
+  store.tasks = next;
+  store.scannedAt = now;
+  return true;
 }
 
 function operation(name, args) {
@@ -166,6 +274,10 @@ function createLiveTasks({ home, directory, codexHome }) {
     ["deepseek", path.join(home, ".dsh/sessions")], ["zxacode", zxa],
     ["hooks", path.join(directory, "task-events")],
   ];
+  const geminiHome = process.env.GEMINI_HOME || path.join(home, ".gemini");
+  const antigravity = resolveAntigravityBrainDirs(geminiHome).map(brain => ({
+    dir: path.dirname(brain), tasks: new Map(), scannedAt: 0,
+  }));
   const sessions = new Map();
   const files = new Map();
   const watches = new Map();
@@ -212,6 +324,17 @@ function createLiveTasks({ home, directory, codexHome }) {
       if (local) rows.splice(rows.indexOf(local), 1);
       rows.push(row);
     }
+    // Different Antigravity installs can contain the same conversation.
+    const summaries = new Map();
+    for (const store of antigravity) {
+      for (const [key, task] of store.tasks) {
+        if (sessions.get("antigravity:" + key)?.task) continue;
+        if (Date.now() - task.updated >= (terminal.has(task.status) ? 15000 : 3600000)) continue;
+        const existing = summaries.get(key);
+        if (!existing || task.updated > existing.updated) summaries.set(key, task);
+      }
+    }
+    rows.push(...summaries.values());
     const data = JSON.stringify(rows.sort((a, b) => b.updated - a.updated).slice(0, 64));
     if (stopped || (!force && data === last)) return writing;
     last = data;
@@ -324,14 +447,19 @@ function createLiveTasks({ home, directory, codexHome }) {
 
   function refreshDesktop(force = false) {
     if (stopped) return;
-    const result = desktopTasks(codexHome, Date.now());
-    if (result.retry && retries < 3) {
+    const now = Date.now();
+    const result = desktopTasks(codexHome, now);
+    let retry = result.retry;
+    for (const store of antigravity) {
+      if (!refreshAntigravity(store, now)) retry = true;
+    }
+    if (!result.retry || retries >= 3) desktop = result.rows;
+    if (retry && retries < 3) {
       retries++;
       scheduleDesktop();
-      return publish(force);
+    } else {
+      retries = 0;
     }
-    retries = 0;
-    desktop = result.rows;
     return publish(force);
   }
 
@@ -358,6 +486,8 @@ function createLiveTasks({ home, directory, codexHome }) {
       }
       watcher.on("error", close);
       watches.set(file, watcher);
+      // Recheck once after registration to cover the first write racing fs.watch.
+      scheduleDesktop();
     } catch { /* The parent directory watcher can retry. */ }
   }
 
@@ -372,7 +502,7 @@ function createLiveTasks({ home, directory, codexHome }) {
           followStore(path.join(dir, name + "-wal"));
           scheduleDesktop();
         }
-        if (file === "sqlite") {
+        if (dir === codexHome && file === "sqlite") {
           watchDesktop(path.join(codexHome, "sqlite"), "codex.db");
           scheduleDesktop();
         }
@@ -382,9 +512,14 @@ function createLiveTasks({ home, directory, codexHome }) {
     } catch { /* Reattach on maintenance or manual refresh. */ }
   }
 
-  function watch() {
+  function watchStores() {
+    for (const store of antigravity) watchDesktop(store.dir, summaryDB);
     watchDesktop(codexHome, ".codex-global-state.sqlite");
     watchDesktop(path.join(codexHome, "sqlite"), "codex.db");
+  }
+
+  function watch() {
+    watchStores();
     refreshDesktop();
     for (const [client, dir] of roots) {
       if (stopped || !fs.existsSync(dir)) continue;
@@ -408,6 +543,7 @@ function createLiveTasks({ home, directory, codexHome }) {
   return {
     watch,
     async refresh() {
+      watchStores();
       await discover("codex", path.join(codexHome, "sessions"), true).catch(() => {});
       await refreshDesktop(true);
     },

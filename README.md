@@ -8,7 +8,7 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 ## 下载与安装
 
-当前版本为 [v1.5.41-personal.17](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.17)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
+当前版本为 [v1.5.41-personal.18](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.18)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
@@ -26,6 +26,14 @@ DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验�
 curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
 bash /tmp/install-token-usage-macos.sh
 ```
+
+## Personal.18 · macOS 反重力实时任务
+
+- Antigravity 开始运行时，菜单栏 Claw 会跟着动，小窗显示任务状态、项目和耗时。继续旧会话时，即使本轮时间稍后才写入，也能先显示运行状态。
+- 自动监听本机会话状态，打开小窗、手动刷新或唤醒 Mac 时重新检查。多个会话独立显示，同一会话中的子任务只计一次。主会话空闲时，仍在执行的后台步骤会继续显示。任务结束后保留 15 秒。
+- 运行状态来自 Antigravity 本地会话数据库。首次连接时可从本地日志补齐开始时间，任务快照只保留必要的元数据。
+
+Windows x64 安装版和便携版沿用 Personal.15。
 
 ## Personal.17 · macOS 实时任务
 
