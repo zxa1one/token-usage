@@ -1,8 +1,9 @@
 import React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { showToast } from "./Toast.jsx";
 import { AppLayout } from "./Sidebar.jsx";
 
 const LABELS = {
@@ -19,6 +20,13 @@ const LABELS = {
   "nav.skills": "Skills",
   "nav.ip_check": "IP check",
   "nav.service_status": "Service status",
+  "nav.more": "More",
+  "settings.menubar.checkUpdates": "Check for updates",
+  "settings.menubar.updates.checking": "Checking...",
+  "settings.menubar.updates.upToDate": "Up to date",
+  "settings.menubar.updates.failed": "Check failed",
+  "settings.menubar.updates.modalConfirm": "Download",
+  "settings.menubar.updates.modalCancel": "Cancel",
   "nav.settings": "Settings",
   "nav.expand": "Expand sidebar",
   "nav.collapse": "Collapse sidebar",
@@ -29,14 +37,21 @@ const LABELS = {
   "shared.github.star": "Star",
 };
 
-const dashboardMode = vi.hoisted(() => ({ local: false }));
+const dashboardMode = vi.hoisted(() => ({ local: false, personal: false }));
+
+vi.mock("../../lib/host-mode", async (importOriginal) => ({
+  ...(await importOriginal()),
+  get PERSONAL_DASHBOARD() { return dashboardMode.personal; },
+}));
+vi.mock("../../../../package.json", () => ({ version: "1.5.41", personalBuild: 19 }));
+vi.mock("./Toast.jsx", () => ({ showToast: vi.fn() }));
 
 vi.mock("../../lib/config", () => ({
   isLocalDashboard: () => dashboardMode.local,
 }));
 
 vi.mock("../../lib/copy", () => ({
-  copy: (key) => LABELS[key] || key,
+  copy: (key, params) => LABELS[key] || params?.version || key,
 }));
 
 vi.mock("../../hooks/useTheme.js", () => ({
@@ -199,5 +214,76 @@ describe("AppLayout sidebar controls", () => {
     expect(document.body.style.overflow).toBe("");
     expect(document.activeElement).toBe(mainContent);
     expect(document.activeElement).not.toBe(openButton);
+  });
+});
+
+describe("Personal dashboard updates", () => {
+  beforeEach(() => {
+    dashboardMode.personal = true;
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("open", vi.fn());
+    showToast.mockClear();
+  });
+
+  afterEach(() => {
+    dashboardMode.personal = false;
+    vi.unstubAllGlobals();
+  });
+
+  async function openMore(user) {
+    renderLayout();
+    await act(async () => user.click(screen.getByRole("button", { name: "More" })));
+    return screen.findByRole("menuitem", { name: "Check for updates" });
+  }
+
+  it("checks only on request below service status, then opens the personal release on confirmation", async () => {
+    const user = userEvent.setup();
+    const check = await openMore(user);
+    expect(screen.getAllByRole("menuitem").slice(-2).map((item) => item.textContent))
+      .toEqual(["Service status", "Check for updates"]);
+    expect(fetch).not.toHaveBeenCalled();
+    let resolveCheck;
+    fetch.mockReturnValueOnce(new Promise((resolve) => { resolveCheck = resolve; }));
+    await act(async () => user.click(check));
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.github.com/repos/zxa1one/token-usage/releases/latest",
+      expect.objectContaining({ credentials: "omit" }),
+    );
+    expect(screen.getByRole("menuitem", { name: "Checking..." })).toHaveAttribute("aria-disabled", "true");
+    const tag = "v1.5.41-personal.100";
+    await act(async () => {
+      resolveCheck({ ok: true, json: async () => ({ tag_name: tag, html_url: "https://example.org" }) });
+    });
+    expect(await screen.findByRole("dialog")).toHaveTextContent(tag);
+    expect(window.open).not.toHaveBeenCalled();
+    await act(async () => user.click(screen.getByRole("button", { name: "Download" })));
+    expect(window.open).toHaveBeenCalledWith(
+      `https://github.com/zxa1one/token-usage/releases/tag/${tag}`, "_blank", "noopener,noreferrer",
+    );
+  });
+
+  it("allows cancelling an upstream version increase with a lower personal build", async () => {
+    const user = userEvent.setup();
+    fetch.mockResolvedValue({ ok: true, json: async () => ({ tag_name: "v1.5.42-personal.1" }) });
+    const check = await openMore(user);
+    await act(async () => user.click(check));
+    await act(async () => user.click(screen.getByRole("button", { name: "Cancel" })));
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["v1.5.41-personal.19", "Up to date"],
+    ["v1.5.41-personal.9", "Up to date"],
+    ["v1.5.40-personal.99", "Up to date"],
+    ["v1.5.42", "Check failed"],
+    [null, "Check failed"],
+  ])("handles latest tag %s without navigating away", async (tag, title) => {
+    const user = userEvent.setup();
+    fetch.mockResolvedValue({ ok: Boolean(tag), json: async () => ({ tag_name: tag }) });
+    const check = await openMore(user);
+    await act(async () => user.click(check));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ title }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(window.open).not.toHaveBeenCalled();
   });
 });

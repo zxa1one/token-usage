@@ -12,6 +12,7 @@ import {
   Globe,
   Puzzle,
   Activity,
+  RefreshCw,
   Settings as SettingsIcon,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,9 @@ import {
   Cloud,
 } from "lucide-react";
 import { copy } from "../../lib/copy";
+import { checkPersonalUpdate } from "../../lib/personal-update.js";
+import { ConfirmModal } from "./ConfirmModal.jsx";
+import { showToast } from "./Toast.jsx";
 import { isLocalDashboard } from "../../lib/config";
 import { DASHBOARD_TOOL_PATHS, PERSONAL_DASHBOARD, PERSONAL_NAV_PATHS } from "../../lib/host-mode";
 import { cn } from "../../lib/cn";
@@ -528,31 +532,75 @@ function MobileDrawer({ open, onClose, onDesktopBreakpointClose }) {
   );
 }
 
+const moreItemClass = "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline outline-none aria-[current=page]:font-semibold data-[highlighted]:bg-oai-gray-100 dark:data-[highlighted]:bg-oai-gray-800";
+
 function MoreMenu({ tools, pathname, active }) {
+  const [open, setOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [update, setUpdate] = useState(null);
+
+  async function checkUpdates() {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const release = await checkPersonalUpdate();
+      if (release) setUpdate(release);
+      else showToast({ title: copy("settings.menubar.updates.upToDate") });
+    } catch {
+      showToast({ title: copy("settings.menubar.updates.failed") });
+    } finally {
+      setChecking(false);
+      setOpen(false);
+    }
+  }
+
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="tt-personal-nav-item" aria-current={active ? "page" : undefined}>
-        <span>{copy("nav.more")}</span>
-        <ChevronDown className="h-4 w-4 shrink-0 max-[550px]:order-first" aria-hidden />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Positioner align="end" sideOffset={6} className="z-[70]">
-          <DropdownMenu.Popup className="min-w-44 rounded-xl border border-oai-gray-200 bg-white p-1 text-oai-black shadow-lg transition-[opacity,transform] duration-150 data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 motion-reduce:transition-none dark:border-oai-gray-700 dark:bg-oai-gray-900 dark:text-oai-white">
-            {tools.map(({ id, to, icon: Icon, label }) => (
-              <DropdownMenu.LinkItem
-                key={id}
-                render={<Link to={to} aria-current={isActive(pathname, to) ? "page" : undefined} />}
-                closeOnClick
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline outline-none aria-[current=page]:font-semibold data-[highlighted]:bg-oai-gray-100 dark:data-[highlighted]:bg-oai-gray-800"
+    <>
+      <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
+        <DropdownMenu.Trigger className="tt-personal-nav-item" aria-current={active ? "page" : undefined}>
+          <span>{copy("nav.more")}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 max-[550px]:order-first" aria-hidden />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Positioner align="end" sideOffset={6} className="z-[70]">
+            <DropdownMenu.Popup className="min-w-44 rounded-xl border border-oai-gray-200 bg-white p-1 text-oai-black shadow-lg transition-[opacity,transform] duration-150 data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 motion-reduce:transition-none dark:border-oai-gray-700 dark:bg-oai-gray-900 dark:text-oai-white">
+              {tools.map(({ id, to, icon: Icon, label }) => (
+                <DropdownMenu.LinkItem
+                  key={id}
+                  render={<Link to={to} aria-current={isActive(pathname, to) ? "page" : undefined} />}
+                  closeOnClick
+                  className={moreItemClass}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                  {label}
+                </DropdownMenu.LinkItem>
+              ))}
+              <DropdownMenu.Item
+                className={cn(moreItemClass, "cursor-pointer data-[disabled]:opacity-60")}
+                onClick={checkUpdates}
+                closeOnClick={false}
+                disabled={checking}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                {label}
-              </DropdownMenu.LinkItem>
-            ))}
-          </DropdownMenu.Popup>
-        </DropdownMenu.Positioner>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+                <RefreshCw className={cn("h-4 w-4 shrink-0", checking && "animate-spin")} aria-hidden />
+                {checking ? copy("settings.menubar.updates.checking") : copy("settings.menubar.checkUpdates")}
+              </DropdownMenu.Item>
+            </DropdownMenu.Popup>
+          </DropdownMenu.Positioner>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <ConfirmModal
+        open={Boolean(update)}
+        title={copy("settings.menubar.updates.modalTitle")}
+        description={copy("settings.menubar.updates.modalDescription", { version: update?.tag })}
+        confirmLabel={copy("settings.menubar.updates.modalConfirm")}
+        cancelLabel={copy("settings.menubar.updates.modalCancel")}
+        onConfirm={() => {
+          window.open(update.url, "_blank", "noopener,noreferrer");
+          setUpdate(null);
+        }}
+        onCancel={() => setUpdate(null)}
+      />
+    </>
   );
 }
 

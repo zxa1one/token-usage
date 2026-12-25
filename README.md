@@ -8,7 +8,7 @@ Token usage 是基于 [TokenTracker v1.5.41](https://github.com/xiufengsun/Token
 
 ## 下载与安装
 
-当前版本为 [v1.5.41-personal.19](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.19)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
+当前版本为 [v1.5.41-personal.20](https://github.com/zxa1one/token-usage/releases/tag/v1.5.41-personal.20)。[查看所有版本](https://github.com/zxa1one/token-usage/releases) · [下载 SHA-256 校验值](https://github.com/zxa1one/token-usage/releases/latest/download/SHA256SUMS)
 
 | 平台 | 下载 | 安装方式 |
 | --- | --- | --- |
@@ -26,6 +26,14 @@ DMG 使用临时签名。通过 Finder 安装时，如果系统提示无法验�
 curl -fsSL https://github.com/zxa1one/token-usage/releases/latest/download/install-token-usage-macos.sh -o /tmp/install-token-usage-macos.sh
 bash /tmp/install-token-usage-macos.sh
 ```
+
+## Personal.20 · 手动检查更新
+
+在 macOS 或 Windows 主界面打开 **更多 → 检查更新**，按钮位于“服务状态”下方。首次升级到 Personal.20 的用户请先从上方下载对应的安装包，旧版里还没有这个按钮。
+
+- 点击后，应用会查询 [Token usage 个人版的 GitHub 发布页](https://github.com/zxa1one/token-usage/releases)，同时比较基础版本和个人版构建号。检查时不会上传本机用量或会话内容。
+- 有新版本时，弹窗会显示版本号。点击“下载”打开对应的 GitHub 发布页，自行选择安装包。应用不会自动下载或安装。
+- 如果已是最新版本，应用会直接提示。检查失败时，请确认网络可以访问 GitHub 后重试。
 
 ## Personal.19 · macOS 菜单栏静态 Claw
 
